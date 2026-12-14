@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gestion_time_proyect/config/env/app_version.dart';
 import 'package:gestion_time_proyect/core/services/startup_service.dart';
 import 'package:gestion_time_proyect/core/services/window_service.dart';
 import 'package:gestion_time_proyect/presentation/screens/close_guard.dart';
@@ -170,6 +171,18 @@ class HomePage extends StatelessWidget {
                   onChanged: controller.setConfirmClose,
                 ),
                 if (startup != null) _StartupSwitch(service: startup!),
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Versión $appVersion',
+                    key: const ValueKey('app-version'),
+                    style: TextStyle(
+                      fontSize: AppFontSize.caption,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

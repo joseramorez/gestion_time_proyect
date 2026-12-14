@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_time_proyect/config/env/app_version.dart';
 import 'package:gestion_time_proyect/config/theme/theme.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_api.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_oauth.dart';
@@ -701,6 +702,24 @@ void main() {
       expect(controller.compactOpacity, 0.4);
       expect(controller.opacity, 0.7); // la otra no se movió
       expect(window.calls, isEmpty);
+    });
+
+    widgetTest('los ajustes terminan con la leyenda de la versión', (tester) async {
+      await pumpHome(tester);
+
+      await tester.tap(find.byTooltip('Ventana: transparencia y superposición'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(360, 900);
+      await tester.pumpAndSettle();
+
+      final version = find.byKey(const ValueKey('app-version'));
+      expect(version, findsOneWidget);
+      expect(find.text('Versión $appVersion'), findsOneWidget);
+      // va hasta el final: debajo de todos los interruptores
+      expect(
+        tester.getTopLeft(version).dy,
+        greaterThan(tester.getTopLeft(find.text('Confirmar al cerrar')).dy),
+      );
     });
 
     widgetTest('el interruptor de superposición aplica a la ventana y se guarda', (tester) async {
