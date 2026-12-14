@@ -97,14 +97,14 @@ void main() {
 
     await type(tester, 'min', '10');
     expect(find.text('10 m 00 s'), findsOneWidget); // se registrará
-    expect(find.text('En cero (se reinicia)'), findsOneWidget);
+    expect(find.text('En cero (detenido)'), findsOneWidget);
     expect(find.textContaining('Usar el medido'), findsOneWidget);
 
     // Sin reiniciar, lo que no se sube se queda en el reloj.
     await tester.tap(find.text('Reiniciar el cronómetro al subir'));
     await type(tester, 'min', '1');
     expect(find.text('1 m 00 s'), findsOneWidget);
-    expect(find.text('00:01:05'), findsOneWidget); // quedan 1 m 05 s en el reloj
+    expect(find.text('00:01:05 (detenido)'), findsOneWidget); // quedan 1 m 05 s en el reloj
     expect(tester.takeException(), isNull);
   });
 

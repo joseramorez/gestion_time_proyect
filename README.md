@@ -62,7 +62,8 @@ eliminaron a propósito; no las vuelvas a agregar.
   tareas y subtareas asignadas al usuario **con su estado en Jira** (etiqueta de color) y su
   **seguimiento de tiempo** (estimado, registrado y restante), y **botón de corte** que envía
   el tiempo medido del ticket a Jira como worklog. Antes de enviar muestra un **resumen** y
-  deja modificar el tiempo y el comentario. El diálogo de Jira siempre tiene un botón
+  deja modificar el tiempo y el comentario. Al confirmarse el envío el cronómetro **se detiene
+  y queda en cero**; si corría, pregunta si lo pones en marcha otra vez. El diálogo de Jira siempre tiene un botón
   **Cerrar**. El Client ID y el Secret de tu app de Atlassian pueden venir de un archivo
   **`.env`** (se compilan dentro de la app y el diálogo ya no los pide) o, si no hay `.env`,
   se escriben en el diálogo y se guardan en el **almacén seguro** del sistema. Ver
@@ -75,7 +76,7 @@ eliminaron a propósito; no las vuelvas a agregar.
   sin valor o inválido, 8 h) y se lee **al compilar**. **El corte no se abre solo ni es obligatorio:** el botón de nube de
   esa franja abre el **Corte del día** cuando tú quieras. El corte lista todos los tickets con
   tiempo y deja **subir uno por uno o todos a la vez**, con **horas y minutos** (los segundos no
-  se tienen en cuenta). Al subir, el cronómetro **se reinicia** por defecto (casilla
+  se tienen en cuenta). Al subir, el cronómetro **se detiene** y se reinicia (queda en cero) por defecto (casilla
   "Reiniciar el cronómetro al subir"; sin marcar conserva lo que sobre). Cada ticket se sube a
   Jira **por separado** y la suma de lo reportado (subido hoy + lo que subes ahora) se compara
   con la meta: **8 h = día completo**, **7 h = mínimo aceptable** (`DAILY_MIN_HOURS`) y más horas

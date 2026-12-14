@@ -26,12 +26,16 @@ void main() {
   final now = DateTime(2026, 11, 12, 10);
   final posted = <({String key, int seconds})>[];
 
+  /// Si no es `null`, la subida a Jira falla con este error.
+  String? postError;
+
   /// Como `testWidgets`, liberando los controladores dentro del cuerpo (el
   /// cronómetro y el reloj del día dejan temporizadores periódicos).
   void uiTest(String name, Future<void> Function(WidgetTester tester) body,
-      {bool signedIn = true, bool carried = false}) {
+      {bool signedIn = true, bool carried = false, bool running = false}) {
     testWidgets(name, (tester) async {
       posted.clear();
+      postError = null;
       repo = FakeProjectsRepository();
       log = FakeWorkLogRepository();
       window = FakeWindowService();
@@ -39,7 +43,10 @@ void main() {
       await repo.insert(Project(
         name: 'ABC-1 Pagos',
         jiraKey: 'ABC-1',
-        accumulatedMs: 5020000,
+        accumulatedMs: running ? 0 : 5020000,
+        // corriendo: el cronómetro (que lee el reloj real) lleva 1 h 23 m 40 s
+        startedAtMs:
+            running ? DateTime.now().millisecondsSinceEpoch - 5020000 : null,
         timeSinceMs:
             carried ? DateTime(2026, 11, 11, 9).millisecondsSinceEpoch : null,
       ));
@@ -66,6 +73,7 @@ void main() {
         clock: () => now,
         canPost: () => signedIn,
         post: ({required issueKey, required seconds, required started, comment = ''}) async {
+          if (postError != null) return postError;
           posted.add((key: issueKey, seconds: seconds));
           return null;
         },
@@ -318,4 +326,92 @@ void main() {
     await tester.pump();
     expect(projects.projects.first.isRunning, isTrue);
   }, carried: true);
+
+  /// Abre el corte del día sin las comprobaciones de `openCut` (con un ticket corriendo, el
+  /// total de la barra depende del reloj real y no del simulado).
+  Future<void> openCutLoose(WidgetTester tester) async {
+    await tester.tap(find.byTooltip(DayProgressBar.cutTooltip));
+    await tester.pumpAndSettle();
+    expect(find.text(title), findsOneWidget);
+  }
+
+  const asked = 'Tiempo enviado';
+
+  group('subir el ticket que corre', () {
+    uiTest('lo detiene, lo deja en cero y pregunta si se pone en marcha otra vez', (tester) async {
+      expect(projects.projects.first.isRunning, isTrue);
+      await openCutLoose(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Subir').first);
+      await tester.pumpAndSettle();
+
+      expect(posted.map((p) => (p.key, p.seconds)), [('ABC-1', 83 * 60)]);
+      expect(projects.projects.first.isRunning, isFalse);
+      expect(projects.projects.first.accumulatedMs, 0);
+      expect(find.text(asked), findsOneWidget);
+      expect(find.textContaining('¿Quieres ponerlo en marcha otra vez?'), findsOneWidget);
+
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
+      expect(find.text(asked), findsNothing);
+      expect(find.text(title), findsOneWidget); // el corte sigue abierto
+      expect(projects.projects.first.isRunning, isFalse);
+    }, running: true);
+
+    uiTest('«Poner en marcha» lo arranca de nuevo desde cero', (tester) async {
+      await openCutLoose(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Subir').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Poner en marcha'));
+      await tester.pumpAndSettle();
+
+      expect(projects.projects.first.isRunning, isTrue);
+      expect(projects.projects.first.accumulatedMs, 0);
+      expect(find.text(asked), findsNothing);
+    }, running: true);
+
+    uiTest('cerrar la pregunta con Esc lo deja detenido', (tester) async {
+      await openCutLoose(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Subir').first);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.text(asked), findsNothing);
+      expect(projects.projects.first.isRunning, isFalse);
+    }, running: true);
+
+    uiTest('«Subir todos» pregunta una sola vez, por el que corría', (tester) async {
+      await openCutLoose(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Subir todos (2)'));
+      await tester.pumpAndSettle();
+
+      expect(posted.map((p) => p.key), ['ABC-1', 'ABC-2']);
+      expect(projects.projects.first.isRunning, isFalse);
+      expect(find.text(asked), findsOneWidget);
+      await tester.tap(find.text('Poner en marcha'));
+      await tester.pumpAndSettle();
+      expect(projects.projects.first.isRunning, isTrue);
+      expect(projects.projects[1].isRunning, isFalse);
+    }, running: true);
+
+    uiTest('si Jira rechaza la subida sigue corriendo y no pregunta', (tester) async {
+      postError = 'Jira respondió 500';
+      await openCutLoose(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Subir').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(asked), findsNothing);
+      expect(projects.projects.first.isRunning, isTrue);
+      expect(find.text('Jira respondió 500'), findsOneWidget);
+    }, running: true);
+
+    uiTest('un ticket que estaba pausado se sube sin preguntar nada', (tester) async {
+      await openCut(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Subir').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text(asked), findsNothing);
+      expect(projects.projects.first.isRunning, isFalse);
+    });
+  });
 }

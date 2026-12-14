@@ -87,9 +87,9 @@ void main() {
       expect(cut.jiraLoggedMs, 4980000);
     });
 
-    test('con reset un cronómetro en marcha sigue corriendo desde cero', () {
+    test('con reset un cronómetro en marcha se detiene y queda en cero', () {
       final cut = const ApplyJiraCut()(p(startedAgoMs: 125000), 120000, now, reset: true);
-      expect(cut.isRunning, isTrue);
+      expect(cut.isRunning, isFalse);
       expect(cut.elapsed(now), Duration.zero);
     });
   });
@@ -164,7 +164,9 @@ void main() {
         now,
         reset: true,
       );
-      expect(running.timeSinceMs, nowMs);
+      // ya no sigue corriendo: se detiene, y sin tiempo no queda desde cuándo
+      expect(running.isRunning, isFalse);
+      expect(running.timeSinceMs, isNull);
     });
 
     test('subir solo una parte conserva desde cuándo', () {

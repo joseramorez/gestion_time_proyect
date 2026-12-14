@@ -275,8 +275,8 @@ class JiraController extends ChangeNotifier {
   /// `duration` es el tiempo que el usuario confirmó (puede haberlo editado);
   /// sin él se usa el medido en este instante. Lo que se envíe se resta del
   /// cronómetro: si se envía menos de lo medido, lo que sobre se conserva; si
-  /// se envía más, el cronómetro queda en cero. Con `reset` el cronómetro se reinicia
-  /// siempre. Devuelve `true` si se registró.
+  /// se envía más, el cronómetro queda en cero. Con `reset` queda en cero siempre. El
+  /// cronómetro se detiene en todo caso (aunque corriera). Devuelve `true` si se registró.
   Future<bool> logWork(
     Project project,
     String comment,

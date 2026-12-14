@@ -94,14 +94,32 @@ void main() {
       expect(cut.jiraLoggedMs, 300000);
     });
 
-    test('corriendo: sigue corriendo con lo que quede', () {
+    test('corriendo: se detiene y conserva lo que quede', () {
       // 130 s medidos (acumulado 100 s + 30 s corriendo); se envían 120 s → quedan 10 s.
       final cut = const ApplyJiraCut()(
           p(1, acc: 100000, running: true, startedAgoMs: 30000), 120000, now);
-      expect(cut.isRunning, isTrue);
-      expect(cut.accumulatedMs, 0);
+      expect(cut.isRunning, isFalse);
+      expect(cut.accumulatedMs, 10000);
       expect(cut.elapsed(now), const Duration(seconds: 10));
       expect(cut.jiraLoggedMs, 120000);
+    });
+
+    test('corriendo con reset: se detiene y queda en cero', () {
+      final cut = const ApplyJiraCut()(
+          p(1, acc: 100000, running: true, startedAgoMs: 30000), 120000, now,
+          reset: true);
+      expect(cut.isRunning, isFalse);
+      expect(cut.startedAtMs, isNull);
+      expect(cut.accumulatedMs, 0);
+      expect(cut.elapsed(now), Duration.zero);
+      expect(cut.jiraLoggedMs, 120000);
+    });
+
+    test('corriendo y se envía más de lo medido: se detiene en cero', () {
+      final cut = const ApplyJiraCut()(
+          p(1, running: true, startedAgoMs: 60000), 300000, now);
+      expect(cut.isRunning, isFalse);
+      expect(cut.accumulatedMs, 0);
     });
 
     test('los cortes se acumulan en el total enviado', () {

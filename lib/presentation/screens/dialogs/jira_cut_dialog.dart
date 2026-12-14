@@ -11,10 +11,11 @@ import 'package:gestion_time_proyect/presentation/viewModels/projects_controller
 
 /// Corte: muestra el resumen de lo que se va a registrar en Jira (ticket,
 /// tiempo, inicio, comentario), deja modificar el tiempo (horas y minutos, sin
-/// segundos) y el comentario, y solo entonces lo envía. El cronómetro se reinicia
-/// (o, si se desmarca, solo baja en lo enviado).
+/// segundos) y el comentario, y solo entonces lo envía. Al confirmarse el envío el
+/// cronómetro se detiene y queda en cero (o, si se desmarca el reinicio, baja en lo
+/// enviado y conserva el sobrante).
 ///
-/// Si el cronómetro corría al enviar, después pregunta si se detiene o se reinicia.
+/// Si el cronómetro corría al enviar, después pregunta si se pone en marcha otra vez.
 Future<void> showJiraCutDialog(
   BuildContext context,
   JiraController jira,
@@ -35,9 +36,8 @@ Future<void> showJiraCutDialog(
   final current = projects.projects
       .where((p) => p.id == project.id)
       .firstOrNull;
-  if (current == null || !current.isRunning) return;
-  final keepRunning = await showAfterCutDialog(context, current);
-  if (!keepRunning) await projects.pause(current);
+  if (current == null) return;
+  if (await showAfterCutDialog(context, current)) await projects.start(current);
 }
 
 class _CutDialog extends StatefulWidget {
@@ -327,10 +327,10 @@ class _CutDialogState extends State<_CutDialog> {
           row(
             'Quedará en el reloj',
             remaining.isNegative
-                ? '00:00:00'
+                ? '00:00:00 (detenido)'
                 : (_reset
-                      ? 'En cero (se reinicia)'
-                      : formatDuration(remaining)),
+                      ? 'En cero (detenido)'
+                      : '${formatDuration(remaining)} (detenido)'),
           ),
         ],
       ),

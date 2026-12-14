@@ -144,8 +144,8 @@ class DailyController extends ChangeNotifier {
   /// cae en ese día (ver `WorklogStart`). Devuelve `null` si Jira lo aceptó o el texto
   /// del error.
   ///
-  /// Con `reset` (por defecto) el cronómetro se reinicia al subir; sin él conserva lo
-  /// que sobre. Solo cuando Jira lo acepta cambia algo localmente.
+  /// Al subir, el cronómetro se detiene; con `reset` (por defecto) queda en cero y sin
+  /// él conserva lo que sobre. Solo cuando Jira lo acepta cambia algo localmente.
   Future<String?> upload(
     Project project,
     int minutes, {

@@ -7,6 +7,7 @@ import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/domain/usecases/evaluate_goal.dart';
 import 'package:gestion_time_proyect/domain/usecases/prepare_worklog.dart';
 import 'package:gestion_time_proyect/domain/usecases/split_minutes.dart';
+import 'package:gestion_time_proyect/presentation/screens/dialogs/after_cut_dialog.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/jira_dialog.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/daily_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dart';
@@ -170,6 +171,7 @@ class _DayCutDialogState extends State<_DayCutDialog> {
   Future<void> _uploadOne(int id) async {
     final project = _project(id);
     if (project == null) return;
+    final wasRunning = project.isRunning;
     final error = await widget.daily.upload(
       project,
       _entered(id),
@@ -185,11 +187,27 @@ class _DayCutDialogState extends State<_DayCutDialog> {
         _errors[id] = error;
       }
     });
+    if (error == null && wasRunning) await _askStartAgain(id);
+  }
+
+  /// Subir detiene el cronómetro del ticket. Si corría, pregunta si se pone en marcha otra
+  /// vez (desde cero). Solo puede haber un ticket corriendo a la vez.
+  Future<void> _askStartAgain(int id) async {
+    final project = _project(id);
+    if (project == null || !mounted) return;
+    if (await showAfterCutDialog(context, project)) {
+      await widget.projects.start(project);
+    }
   }
 
   Future<void> _uploadAll() async {
     final batch = _pending;
     if (batch.isEmpty) return;
+    // Los que corrían antes de subir (solo puede ser uno): se detienen al subirse.
+    final running = [
+      for (final id in batch.keys)
+        if (_project(id)?.isRunning ?? false) id,
+    ];
     final errors = await widget.daily.uploadAll([
       for (final e in batch.entries)
         UploadRequest(e.key, e.value, _days[e.key]),
@@ -205,6 +223,9 @@ class _DayCutDialogState extends State<_DayCutDialog> {
         }
       }
     });
+    for (final id in running) {
+      if (!errors.containsKey(id)) await _askStartAgain(id);
+    }
   }
 
   @override

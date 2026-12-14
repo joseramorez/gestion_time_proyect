@@ -212,8 +212,14 @@ pulsarlo:
    total de la tarjeta ("En Jira: 1 h 05 m"):
    - si enviaste **menos** de lo medido, **lo que sobra se conserva** en el cronómetro;
    - si enviaste **más**, el cronómetro queda en 00:00:00;
-   - si el cronómetro corría, **sigue corriendo** con lo que quede. El tiempo que pasó
-     mientras tenías abierto el diálogo o durante la llamada de red no se pierde.
+   - **el cronómetro se detiene siempre** al confirmarse el envío (aunque corriera) y queda en
+     cero, o con el sobrante si desmarcaste **Reiniciar el cronómetro al subir**. El tiempo que
+     pasó mientras tenías abierto el diálogo o durante la llamada de red cuenta como medido
+     hasta ese instante.
+   - si el cronómetro **corría**, la app pregunta después «¿Quieres ponerlo en marcha otra
+     vez?». **Poner en marcha** lo arranca desde cero (solo el cronómetro: el estado del ticket
+     en Jira no cambia); **No** (o cerrar con Esc) lo deja detenido. Si estaba pausado no
+     pregunta; si Jira rechaza el envío, nada cambia y sigue corriendo.
 
 Reglas y límites:
 
@@ -280,6 +286,9 @@ cuando tú quieras:
 - **Los segundos no cuentan.** Se sube lo que escribas en horas y minutos. La casilla
   **Reiniciar el cronómetro al subir** (marcada por defecto) deja el cronómetro en cero; sin
   marcar, conserva lo que sobre. El corte por ticket de cada tarjeta tiene la misma casilla.
+  Subir **siempre detiene** el cronómetro del ticket; si corría, después pregunta si se pone en
+  marcha otra vez (una sola pregunta aunque subas todos, porque solo corre un ticket a la vez).
+  Al cerrar la app con la opción de subir no se pregunta.
 - La suma de lo reportado (subido hoy + lo que vas a subir) se compara con la meta: **menos de
   7 h** = Faltan (mínimo), **7 h a menos de 8 h** = Aceptable, **8 h** = Día completo, **más** =
   Sobran (permitido). Solo es una referencia: avisa, no impone. El mínimo sale de

@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:gestion_time_proyect/config/theme/theme.dart';
+import 'package:gestion_time_proyect/core/utils/duration_format.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/widgets/widgets.dart';
 
-/// Después de enviar el tiempo de un ticket cuyo cronómetro **seguía corriendo**: pregunta
-/// si se detiene o si se reinicia (sigue corriendo desde cero). Devuelve `true` para seguir
-/// corriendo; `false` para detenerlo. No se puede cerrar sin elegir.
+/// Después de enviar a Jira el tiempo de un ticket que **corría**: el cronómetro ya se
+/// detuvo (y quedó en cero, salvo que se conservara un sobrante), y esto pregunta si se
+/// pone en marcha otra vez. Devuelve `true` para ponerlo en marcha; `false` (también al
+/// cerrar el diálogo) para dejarlo detenido.
 Future<bool> showAfterCutDialog(BuildContext context, Project project) async {
-  final keepRunning = await showFittedDialog<bool>(
+  final elapsed = project.elapsed();
+  final startAgain = await showFittedDialog<bool>(
     context: context,
-    barrierDismissible: false,
     builder: (ctx) => AlertDialog(
       title: const Text('Tiempo enviado'),
       content: AppDialogBody(
@@ -24,21 +26,24 @@ Future<bool> showAfterCutDialog(BuildContext context, Project project) async {
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: AppSpacing.sm),
-            const Text('El cronómetro sigue corriendo. ¿Lo detienes o lo reinicias?'),
+            Text(
+              '${elapsed == Duration.zero ? 'El cronómetro se detuvo y quedó en cero.' : 'El cronómetro se detuvo en ${formatDuration(elapsed)}.'} '
+              '¿Quieres ponerlo en marcha otra vez?',
+            ),
           ],
         ),
       ),
       actions: [
         OutlinedButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Detener'),
+          child: const Text('No'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Reiniciar'),
+          child: const Text('Poner en marcha'),
         ),
       ],
     ),
   );
-  return keepRunning ?? true;
+  return startAgain ?? false;
 }

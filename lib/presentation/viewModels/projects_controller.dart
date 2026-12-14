@@ -263,8 +263,8 @@ class ProjectsController extends ChangeNotifier {
 
   /// Corte hacia Jira: `sentMs` ya quedó registrado como worklog (ver `ApplyJiraCut`).
   ///
-  /// `reset: true` reinicia el cronómetro (queda en cero aunque sobrara tiempo, como
-  /// los segundos que no se suben). `recordSent: false` lo usa el corte del día, que ya
+  /// El cronómetro se detiene siempre. `reset: true` lo deja en cero aunque sobrara
+  /// tiempo (como los segundos que no se suben). `recordSent: false` lo usa el corte del día, que ya
   /// anota por su cuenta lo subido; sin eso se contaría dos veces.
   Future<void> registerJiraCut(
     Project project,

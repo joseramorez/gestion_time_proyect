@@ -309,16 +309,21 @@ void main() {
       expect((await db.projects()).single.jiraLoggedMs, 125000); // persistido
     });
 
-    test('si el cronómetro corría, sigue corriendo desde cero tras el corte', () async {
+    test('si el cronómetro corría, queda detenido y en cero tras el corte', () async {
       final jira = await signedIn();
       final p = await ticket(accumulatedMs: 130000, running: true);
 
-      expect(await jira.logWork(p, '', projects), isTrue);
+      expect(await jira.logWork(p, '', projects, reset: true), isTrue);
 
       final after = projects.projects.single;
-      expect(after.isRunning, isTrue);
-      expect(after.elapsed(), lessThan(const Duration(seconds: 5)));
+      expect(after.isRunning, isFalse);
+      expect(after.startedAtMs, isNull);
+      expect(after.accumulatedMs, 0);
+      expect(after.elapsed(), Duration.zero);
       expect(after.jiraLoggedMs, inInclusiveRange(130000, 135000));
+      final stored = (await db.projects()).single; // y así queda guardado
+      expect(stored.isRunning, isFalse);
+      expect(stored.accumulatedMs, 0);
     });
 
     test('si Jira falla no cambia nada local', () async {
