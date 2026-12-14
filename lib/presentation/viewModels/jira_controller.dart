@@ -299,7 +299,7 @@ class JiraController extends ChangeNotifier {
   bool get canWrite => _session?.canWrite ?? false;
 
   /// Envía un worklog con la duración y el inicio dados (lo usa el corte diario, cuyo
-  /// `started` cae en un día pasado). No toca ningún cronómetro ni el estado de
+  /// `started` puede caer en un día pasado). No toca ningún cronómetro ni el estado de
   /// ocupado/mensaje del controlador. Devuelve `null` si Jira lo aceptó o el texto del
   /// error si no.
   Future<String?> postWorklog({

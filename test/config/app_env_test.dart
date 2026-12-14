@@ -52,6 +52,22 @@ void main() {
     });
   });
 
+  group('AppEnv.parseUtcOffset (WORK_UTC_OFFSET_HOURS)', () {
+    test('por defecto México (-6)', () {
+      expect(AppEnv.parseUtcOffset(''), const Duration(hours: -6));
+      expect(AppEnv.parseUtcOffset('abc'), const Duration(hours: -6));
+      expect(AppEnv.parseUtcOffset('15'), const Duration(hours: -6));
+      expect(AppEnv.parseUtcOffset('-14.5'), const Duration(hours: -6));
+      expect(AppEnv.workUtcOffset, const Duration(hours: -6)); // sin .env
+    });
+    test('acepta negativos, positivos y decimales', () {
+      expect(AppEnv.parseUtcOffset('-5'), const Duration(hours: -5));
+      expect(AppEnv.parseUtcOffset('2'), const Duration(hours: 2));
+      expect(AppEnv.parseUtcOffset('5,5'), const Duration(hours: 5, minutes: 30));
+      expect(AppEnv.parseUtcOffset('0'), Duration.zero);
+    });
+  });
+
   group('AppEnv.parseDailyMinimum', () {
     const goal = Duration(hours: 8);
     test('por defecto 7 h', () {

@@ -6,6 +6,7 @@ import 'package:gestion_time_proyect/domain/usecases/find_stale_jira_keys.dart';
 import 'package:gestion_time_proyect/domain/usecases/pause_project.dart';
 import 'package:gestion_time_proyect/domain/usecases/prepare_worklog.dart';
 import 'package:gestion_time_proyect/domain/usecases/start_project.dart';
+import 'package:gestion_time_proyect/domain/usecases/worklog_start.dart';
 
 /// Casos de uso: reglas de negocio puras, sin base de datos, sin Flutter y con el
 /// reloj (`now`) como parámetro, así que son deterministas.
@@ -133,6 +134,48 @@ void main() {
           throwsA(isA<InvalidWorklog>().having((e) => e.message, 'm', contains('menos de 1 minuto'))));
       expect(() => prepare(measured: const Duration(hours: 24, seconds: 1), now: now),
           throwsA(isA<InvalidWorklog>().having((e) => e.message, 'm', contains('24 horas'))));
+    });
+  });
+
+  group('WorklogStart', () {
+    const mexico = Duration(hours: -6);
+    const start = WorklogStart();
+
+    test('hoy: ahora menos la duración', () {
+      final s = start(
+        day: '2026-11-12', today: '2026-11-12', now: now, seconds: 300, utcOffset: mexico,
+      );
+      expect(s, now.subtract(const Duration(minutes: 5)));
+    });
+
+    test('día anterior con hora real de inicio ese día: usa esa hora', () {
+      final since = DateTime(2026, 11, 11, 15, 30);
+      final s = start(
+        day: '2026-11-11', today: '2026-11-12', now: now, seconds: 3600,
+        timeSinceMs: since.millisecondsSinceEpoch, utcOffset: mexico,
+      );
+      expect(s, since);
+    });
+
+    test('día anterior sin hora conocida: 09:00 en la zona de trabajo (15:00 UTC en México)', () {
+      final s = start(
+        day: '2026-11-11', today: '2026-11-12', now: now, seconds: 3600, utcOffset: mexico,
+      );
+      expect(s, DateTime.utc(2026, 11, 11, 15));
+    });
+
+    test('día anterior cuyo tiempo viene de otro día distinto: 09:00 del día elegido', () {
+      final other = DateTime(2026, 11, 9, 10).millisecondsSinceEpoch;
+      final s = start(
+        day: '2026-11-11', today: '2026-11-12', now: now, seconds: 3600,
+        timeSinceMs: other, utcOffset: mexico,
+      );
+      expect(s, DateTime.utc(2026, 11, 11, 15));
+    });
+
+    test('sin desfase las 09:00 son 09:00 UTC', () {
+      final s = start(day: '2026-11-11', today: '2026-11-12', now: now, seconds: 60);
+      expect(s, DateTime.utc(2026, 11, 11, 9));
     });
   });
 

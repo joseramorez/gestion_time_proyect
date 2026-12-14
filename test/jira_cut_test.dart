@@ -35,6 +35,14 @@ void main() {
       expect(jiraTimestamp(t.toLocal()), '2026-11-12T03:04:05.067+0000');
     });
 
+    test('jiraTimestamp con desfase escribe la hora de esa zona (mismo instante)', () {
+      final t = DateTime.utc(2026, 11, 12, 3, 4, 5, 67);
+      expect(jiraTimestamp(t, offset: const Duration(hours: -6)), '2026-11-11T21:04:05.067-0600');
+      expect(jiraTimestamp(t, offset: const Duration(hours: 5, minutes: 30)), '2026-11-12T08:34:05.067+0530');
+      expect(jiraTimestamp(DateTime.utc(2026, 11, 11, 15), offset: const Duration(hours: -6)),
+          '2026-11-11T09:00:00.000-0600');
+    });
+
     test('formatWorkDuration', () {
       expect(formatWorkDuration(const Duration(seconds: 40)), '40 s');
       expect(formatWorkDuration(const Duration(minutes: 12, seconds: 5)), '12 m 05 s');
@@ -93,6 +101,21 @@ void main() {
       expect(comment['type'], 'doc');
       expect(comment['version'], 1);
       expect(jsonEncode(comment), contains('"text":"hecho"'));
+    });
+
+    test('con zona de trabajo escribe el mismo instante con su desfase (México -0600)', () async {
+      late Map<String, dynamic> body;
+      final api = JiraApi(
+        utcOffset: const Duration(hours: -6),
+        client: MockClient((req) async {
+          body = jsonDecode(req.body) as Map<String, dynamic>;
+          return json({}, 201);
+        }),
+      );
+      await api.addWorklog(
+          accessToken: 't', site: site, issueKey: 'A-1', seconds: 60, started: started);
+      // 03:04:05 UTC del 2 de enero = 21:04:05 del 1 de enero en México
+      expect(body['started'], '2026-01-01T21:04:05.000-0600');
     });
 
     test('sin comentario no envía el campo', () async {

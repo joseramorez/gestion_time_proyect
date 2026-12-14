@@ -9,9 +9,14 @@ import 'package:gestion_time_proyect/data/models/jira_timestamp.dart';
 
 /// Consulta de issues de Jira Cloud con un token OAuth.
 class JiraApi {
-  JiraApi({http.Client? client}) : _http = client ?? http.Client();
+  JiraApi({http.Client? client, this.utcOffset = Duration.zero})
+    : _http = client ?? http.Client();
 
   final http.Client _http;
+
+  /// Zona horaria (desfase respecto a UTC) con la que se escribe `started` en los
+  /// worklogs. No cambia el instante, solo cómo se anota (`-0600` para México).
+  final Duration utcOffset;
 
   /// Tareas y subtareas asignadas al usuario dueño del token, sin terminar.
   /// `currentUser()` lo resuelve Jira con el token, así que solo devuelve lo
@@ -82,7 +87,7 @@ class JiraApi {
       },
       body: jsonEncode({
         'timeSpentSeconds': seconds,
-        'started': jiraTimestamp(started),
+        'started': jiraTimestamp(started, offset: utcOffset),
         if (text.isNotEmpty)
           'comment': {
             'type': 'doc',

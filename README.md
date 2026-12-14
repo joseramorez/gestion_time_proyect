@@ -83,8 +83,10 @@ eliminaron a propósito; no las vuelvas a agregar.
   pero no impone nada. **Día trabajado:** cada ticket del corte lleva un selector con
   **dos escenarios**: **Hoy** y **Anterior** (el día desde el que viene el tiempo del ticket
   o, si no se sabe, el día hábil anterior; puede ser de varios días atrás si no registraste
-  desde la última vez que usaste la app). **A Jira solo viaja el tiempo**: la fecha es solo
-  control interno de la app para llevar los cortes por día sin encimar nada. Solo lo subido
+  desde la última vez que usaste la app). **Si eliges un día anterior, Jira recibe el
+  registro con inicio en ese día**: a la hora real en que arrancó el cronómetro ese día o, si
+  no se sabe, a las 09:00 (hora de México, `WORK_UTC_OFFSET_HOURS`); con **Hoy**, el inicio es
+  "ahora − duración". La hora se envía con el desfase de México (`-0600`). Solo lo subido
   para **hoy** cuenta en "subido hoy" y frente a la meta; así, subir hoy el tiempo de ayer no
   infla hoy. Si un
   cronómetro trae tiempo de un día anterior, la franja avisa ("N tickets con tiempo de días

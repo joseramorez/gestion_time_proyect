@@ -47,6 +47,7 @@ void main() {
       projects,
       log,
       goal: const Duration(hours: 8),
+      utcOffset: const Duration(hours: -6), // México
       clock: () => now,
       post: post,
       canPost: () => canPost,
@@ -229,16 +230,24 @@ void main() {
   });
 
   group('día trabajado', () {
-    test('subir a ayer lo anota ayer, no cuenta como subido hoy y a Jira solo va el tiempo', () async {
+    test('subir a ayer lo anota ayer, no cuenta como subido hoy y a Jira va con inicio de ayer', () async {
       expect(await daily.upload(byName('A'), 83, day: '2026-11-11'), isNull);
-      // la fecha no viaja: siempre ahora menos la duración
-      expect(posted.single.started, now.subtract(const Duration(minutes: 83)));
+      // sin hora real conocida: las 09:00 de ayer en la zona de trabajo (México = 15:00 UTC)
+      expect(posted.single.started, DateTime.utc(2026, 11, 11, 15));
       expect(posted.single.seconds, 83 * 60);
       expect(daily.sentToday, Duration.zero);
       expect(log.sent['2026-11-11'], {1: 83 * 60});
       expect(log.sent['2026-11-12'], isNull);
       // el cronómetro baja igual
       expect(byName('A').elapsed(now), Duration.zero);
+    });
+
+    test('subir a ayer con hora real de inicio ayer manda esa hora a Jira', () async {
+      final since = DateTime(2026, 11, 11, 14, 15);
+      await repo.update(byName('A').copyWith(timeSinceMs: () => since.millisecondsSinceEpoch));
+      await projects.load();
+      expect(await daily.upload(byName('A'), 83, day: '2026-11-11'), isNull);
+      expect(posted.single.started, since);
     });
 
     test('lo anotado en un día anterior se suma a lo que ya tenía ese día', () async {

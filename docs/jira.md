@@ -263,7 +263,8 @@ cuando tú quieras:
 
 - Lista **todos los tickets con al menos 1 minuto**. Los de Jira traen **horas y minutos**
   (lo medido, sin segundos) y se pueden editar; los manuales se ven pero no se suben.
-- **Subir** (por ticket) o **Subir todos**: un worklog por ticket, con `started = ahora − duración`.
+- **Subir** (por ticket) o **Subir todos**: un worklog por ticket. Con el día **Hoy**,
+  `started = ahora − duración`; con un día anterior ver "Día trabajado" más abajo.
   Un ticket que falla no detiene a los demás; el error sale en su fila y se puede reintentar.
 - **Los segundos no cuentan.** Se sube lo que escribas en horas y minutos. La casilla
   **Reiniciar el cronómetro al subir** (marcada por defecto) deja el cronómetro en cero; sin
@@ -272,13 +273,18 @@ cuando tú quieras:
   7 h** = Faltan (mínimo), **7 h a menos de 8 h** = Aceptable, **8 h** = Día completo, **más** =
   Sobran (permitido). Solo es una referencia: avisa, no impone. El mínimo sale de
   `DAILY_MIN_HOURS` (7 por defecto; nunca pasa de la meta).
-- **Día trabajado, solo control interno:** cada ticket tiene un selector con dos escenarios,
+- **Día trabajado:** cada ticket tiene un selector con dos escenarios,
   **Hoy** y **Anterior** (el día desde el que viene su tiempo o, si no se sabe, el día hábil
   anterior; puede ser de varios días atrás si no registraste desde la última vez que usaste la
-  app). **A Jira solo viaja el tiempo**: el worklog siempre lleva `started = ahora − duración`,
-  nunca una fecha pasada. El día solo sirve para que la app lleve los cortes por día sin
-  encimar: solo lo subido para **hoy** cuenta en "subido hoy" y en el total frente a la meta;
-  lo de otros días se muestra aparte ("para otros días").
+  app). **A Jira viaja el día elegido** mediante `started`: con **Hoy**, `ahora − duración`;
+  con un día anterior, la hora real en que el cronómetro arrancó ese día (`time_since_ms`) o,
+  si no se sabe, las **09:00** de ese día en la zona de trabajo (`WorklogStart`). Además la app
+  lleva los cortes por día sin encimar: solo lo subido para **hoy** cuenta en "subido hoy" y en
+  el total frente a la meta; lo de otros días se muestra aparte ("para otros días").
+- **Zona horaria:** `started` se envía con el desfase de `WORK_UTC_OFFSET_HOURS` del `.env`
+  (por defecto **-6**, Ciudad de México → `…-0600`; se lee al compilar). Es el mismo instante
+  escrito en esa zona. Jira **muestra** la hora en la zona de tu *perfil de Jira*: si ves otra
+  hora, revisa Perfil → Configuración → Zona horaria (debe ser Ciudad de México).
 - **Aviso de tiempo de días anteriores:** la app guarda desde cuándo viene el tiempo de cada
   cronómetro (`time_since_ms`). Si es de un día anterior, la franja del progreso avisa y el corte
   sugiere ese día. Los cronómetros anteriores a esta función no tienen esa fecha y no avisan.

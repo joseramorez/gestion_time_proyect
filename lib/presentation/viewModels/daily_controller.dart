@@ -5,6 +5,7 @@ import 'package:gestion_time_proyect/domain/entities/day_key.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/domain/repositories/work_log_repository.dart';
 import 'package:gestion_time_proyect/domain/usecases/prepare_worklog.dart';
+import 'package:gestion_time_proyect/domain/usecases/worklog_start.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
 
 /// Envía un worklog a Jira; devuelve `null` si se aceptó o el texto del error.
@@ -39,6 +40,7 @@ class DailyController extends ChangeNotifier {
     this._work, {
     required this.goal,
     this.minimum = const Duration(hours: 7),
+    this._utcOffset = Duration.zero,
     this._post,
     this._canPost = _never,
     this._clock = DateTime.now,
@@ -46,6 +48,10 @@ class DailyController extends ChangeNotifier {
   });
 
   static bool _never() => false;
+
+  /// Zona de trabajo (desfase respecto a UTC): sirve para calcular las 09:00 de un día
+  /// anterior cuando no se sabe la hora real de inicio.
+  final Duration _utcOffset;
 
   final ProjectsController _projects;
   final WorkLogRepository _work;
@@ -134,8 +140,9 @@ class DailyController extends ChangeNotifier {
       : previousWorkday(_today);
 
   /// Sube a Jira `minutes` minutos del ticket y los anota en el día `day`
-  /// (`YYYY-MM-DD`; por defecto hoy) para el control interno de la app: a Jira solo viaja
-  /// el tiempo. Devuelve `null` si Jira lo aceptó o el texto del error.
+  /// (`YYYY-MM-DD`; por defecto hoy). A Jira viaja el tiempo con una hora de inicio que
+  /// cae en ese día (ver `WorklogStart`). Devuelve `null` si Jira lo aceptó o el texto
+  /// del error.
   ///
   /// Con `reset` (por defecto) el cronómetro se reinicia al subir; sin él conserva lo
   /// que sobre. Solo cuando Jira lo acepta cambia algo localmente.
@@ -211,12 +218,20 @@ class DailyController extends ChangeNotifier {
       return 'Inicia sesión en Jira con permiso de escritura.';
     }
 
-    // A Jira solo viaja el TIEMPO (con `started = ahora − duración`, como el corte por
-    // ticket): el día trabajado es solo control interno de la app.
+    // Hoy: `started = ahora − duración` (como el corte por ticket). Un día anterior: la
+    // hora real en que el cronómetro arrancó ese día o, si no se sabe, las 09:00 de ese
+    // día en la zona de trabajo, para que Jira lo registre en el día elegido.
     final error = await post(
       issueKey: key,
       seconds: seconds,
-      started: _clock().subtract(Duration(seconds: seconds)),
+      started: const WorklogStart()(
+        day: day,
+        today: _today,
+        now: _clock(),
+        seconds: seconds,
+        timeSinceMs: project.timeSinceMs,
+        utcOffset: _utcOffset,
+      ),
       comment: '',
     );
     if (error != null) return error;

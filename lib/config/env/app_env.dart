@@ -40,6 +40,27 @@ abstract final class AppEnv {
     return interval < minAutoSyncInterval ? minAutoSyncInterval : interval;
   }
 
+  static const String _utcOffsetRaw = String.fromEnvironment(
+    'WORK_UTC_OFFSET_HOURS',
+  );
+
+  /// Zona horaria con la que se envían los worklogs a Jira, de `WORK_UTC_OFFSET_HOURS`
+  /// (por defecto −6: Ciudad de México).
+  static Duration get workUtcOffset => parseUtcOffset(_utcOffsetRaw);
+
+  /// Desfase por defecto: Ciudad de México (UTC−6, sin horario de verano desde 2022).
+  static const Duration defaultUtcOffset = Duration(hours: -6);
+
+  /// Interpreta `WORK_UTC_OFFSET_HOURS` (horas respecto a UTC, con decimales: `-6`,
+  /// `5.5`, `-3,5`). Vacío, no numérico o fuera de −14..+14 → −6 (México).
+  static Duration parseUtcOffset(String raw) {
+    final hours = double.tryParse(raw.trim().replaceAll(',', '.'));
+    if (hours == null || !hours.isFinite || hours < -14 || hours > 14) {
+      return defaultUtcOffset;
+    }
+    return Duration(minutes: (hours * 60).round());
+  }
+
   /// Mínimo por defecto cuando `.env` no lo define o lo define mal.
   static const Duration defaultDailyMinimum = Duration(hours: 7);
 

@@ -43,7 +43,7 @@ Future<void> main() async {
       openBrowser: (url) =>
           launchUrl(url, mode: LaunchMode.externalApplication),
     ),
-    api: JiraApi(),
+    api: JiraApi(utcOffset: AppEnv.workUtcOffset),
     defaultClientId: const String.fromEnvironment('JIRA_CLIENT_ID'),
     defaultClientSecret: const String.fromEnvironment('JIRA_CLIENT_SECRET'),
   );
@@ -54,6 +54,7 @@ Future<void> main() async {
     workLog,
     goal: AppEnv.dailyGoal,
     minimum: AppEnv.dailyMinimum,
+    utcOffset: AppEnv.workUtcOffset,
     canPost: () => jira.signedIn && jira.canWrite,
     post: jira.postWorklog,
   );
