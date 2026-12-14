@@ -12,6 +12,9 @@ class JiraLive {
     this.estimateSeconds,
     this.remainingSeconds,
     this.spentSeconds,
+    this.issueType,
+    this.issueTypeIconUrl,
+    this.issueTypeLevel,
   });
 
   /// Nombre del estado y su categoría (`new`, `indeterminate`, `done`).
@@ -23,4 +26,10 @@ class JiraLive {
   final int? estimateSeconds;
   final int? remainingSeconds;
   final int? spentSeconds;
+
+  /// Tipo del issue, URL de su icono y nivel. `null` = no se consultó: al guardar NO
+  /// se borra el tipo ya conocido (un ticket siempre tiene tipo).
+  final String? issueType;
+  final String? issueTypeIconUrl;
+  final int? issueTypeLevel;
 }

@@ -36,6 +36,13 @@ class Project {
   final int? jiraRemainingSeconds;
   final int? jiraSpentSeconds;
 
+  /// Tipo del ticket en Jira ("Tarea", "Error", "Historia"…), la URL de su icono oficial
+  /// y su nivel de jerarquía (−1 subtarea, 0 estándar, 1+ épica). `null` en entradas
+  /// manuales o aún sin sincronizar.
+  final String? jiraIssueType;
+  final String? jiraIssueTypeIconUrl;
+  final int? jiraIssueTypeLevel;
+
   bool get hasJiraTracking =>
       jiraEstimateSeconds != null ||
       jiraRemainingSeconds != null ||
@@ -56,6 +63,9 @@ class Project {
     this.jiraEstimateSeconds,
     this.jiraRemainingSeconds,
     this.jiraSpentSeconds,
+    this.jiraIssueType,
+    this.jiraIssueTypeIconUrl,
+    this.jiraIssueTypeLevel,
   });
 
   bool get isRunning => startedAtMs != null;
@@ -96,6 +106,9 @@ class Project {
     jiraEstimateSeconds: jiraEstimateSeconds,
     jiraRemainingSeconds: jiraRemainingSeconds,
     jiraSpentSeconds: jiraSpentSeconds,
+    jiraIssueType: jiraIssueType,
+    jiraIssueTypeIconUrl: jiraIssueTypeIconUrl,
+    jiraIssueTypeLevel: jiraIssueTypeLevel,
   );
 
   Project copyWith({
@@ -122,6 +135,9 @@ class Project {
       jiraEstimateSeconds: jiraEstimateSeconds,
       jiraRemainingSeconds: jiraRemainingSeconds,
       jiraSpentSeconds: jiraSpentSeconds,
+      jiraIssueType: jiraIssueType,
+      jiraIssueTypeIconUrl: jiraIssueTypeIconUrl,
+      jiraIssueTypeLevel: jiraIssueTypeLevel,
     );
   }
 }

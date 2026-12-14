@@ -18,6 +18,9 @@ abstract final class ProjectModel {
     'jira_estimate_s': p.jiraEstimateSeconds,
     'jira_remaining_s': p.jiraRemainingSeconds,
     'jira_spent_s': p.jiraSpentSeconds,
+    'jira_type': p.jiraIssueType,
+    'jira_type_icon': p.jiraIssueTypeIconUrl,
+    'jira_type_level': p.jiraIssueTypeLevel,
   };
 
   static Project fromMap(Map<String, Object?> m) => Project(
@@ -35,5 +38,8 @@ abstract final class ProjectModel {
     jiraEstimateSeconds: m['jira_estimate_s'] as int?,
     jiraRemainingSeconds: m['jira_remaining_s'] as int?,
     jiraSpentSeconds: m['jira_spent_s'] as int?,
+    jiraIssueType: m['jira_type'] as String?,
+    jiraIssueTypeIconUrl: m['jira_type_icon'] as String?,
+    jiraIssueTypeLevel: m['jira_type_level'] as int?,
   );
 }

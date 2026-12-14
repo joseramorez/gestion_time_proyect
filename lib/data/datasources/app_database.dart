@@ -29,7 +29,7 @@ class AppDatabase {
     final db = await factory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 8,
+        version: 9,
         // Sin esto SQLite ignora las claves foráneas y `ON DELETE CASCADE` no actúa.
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
@@ -48,7 +48,10 @@ class AppDatabase {
               jira_status_category TEXT,
               jira_estimate_s INTEGER,
               jira_remaining_s INTEGER,
-              jira_spent_s INTEGER
+              jira_spent_s INTEGER,
+              jira_type TEXT,
+              jira_type_icon TEXT,
+              jira_type_level INTEGER
             )
           ''');
           await db.execute(
@@ -101,6 +104,16 @@ class AppDatabase {
               'ALTER TABLE projects ADD COLUMN time_since_ms INTEGER',
             );
           }
+          if (oldVersion < 9) {
+            // Tipo del ticket de Jira (nombre, URL de su icono y nivel de jerarquía).
+            await db.execute('ALTER TABLE projects ADD COLUMN jira_type TEXT');
+            await db.execute(
+              'ALTER TABLE projects ADD COLUMN jira_type_icon TEXT',
+            );
+            await db.execute(
+              'ALTER TABLE projects ADD COLUMN jira_type_level INTEGER',
+            );
+          }
         },
       ),
     );
@@ -139,6 +152,12 @@ class AppDatabase {
         'jira_estimate_s': issue.jiraEstimateSeconds,
         'jira_remaining_s': issue.jiraRemainingSeconds,
         'jira_spent_s': issue.jiraSpentSeconds,
+        // Solo si Jira lo informó: no se borra un tipo ya conocido.
+        if (issue.jiraIssueType != null) ...{
+          'jira_type': issue.jiraIssueType,
+          'jira_type_icon': issue.jiraIssueTypeIconUrl,
+          'jira_type_level': issue.jiraIssueTypeLevel,
+        },
       },
       where: 'jira_key = ?',
       whereArgs: [key],
@@ -162,6 +181,12 @@ class AppDatabase {
           'jira_estimate_s': v.estimateSeconds,
           'jira_remaining_s': v.remainingSeconds,
           'jira_spent_s': v.spentSeconds,
+          // El tipo solo se escribe si se consultó (p. ej. `changeStatus` no lo trae).
+          if (v.issueType != null) ...{
+            'jira_type': v.issueType,
+            'jira_type_icon': v.issueTypeIconUrl,
+            'jira_type_level': v.issueTypeLevel,
+          },
         },
         where: 'jira_key = ?',
         whereArgs: [key],

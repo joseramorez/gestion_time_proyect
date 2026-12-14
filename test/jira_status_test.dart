@@ -79,7 +79,7 @@ void main() {
       final r = await api.liveInfoFor(accessToken: 't', site: site, keys: ['A-1', 'B-2']);
 
       expect(sent.queryParameters['jql'], 'key in (A-1,B-2)');
-      expect(sent.queryParameters['fields'], 'status,timetracking');
+      expect(sent.queryParameters['fields'], 'status,timetracking,issuetype');
       expect(r['A-1']!.status, 'Listo');
       expect(r['A-1']!.category, 'done');
       expect(r['B-2']!.status, 'Por hacer');

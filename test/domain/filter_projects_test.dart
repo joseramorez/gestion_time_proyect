@@ -220,4 +220,113 @@ void main() {
       }
     });
   });
+
+  group('tipo de ticket', () {
+    const bug = Project(
+      id: 11,
+      name: 'ABC-11 Caída',
+      jiraKey: 'ABC-11',
+      jiraIssueType: 'Error',
+      jiraIssueTypeLevel: 0,
+    );
+    const story = Project(
+      id: 12,
+      name: 'ABC-12 Pantalla',
+      jiraKey: 'ABC-12',
+      jiraIssueType: 'Historia',
+      jiraIssueTypeLevel: 0,
+    );
+    const epic = Project(
+      id: 13,
+      name: 'ABC-13 Iniciativa',
+      jiraKey: 'ABC-13',
+      jiraIssueType: 'Épica',
+      jiraIssueTypeLevel: 1,
+    );
+    const sub = Project(
+      id: 14,
+      name: 'ABC-14 Detalle',
+      jiraKey: 'ABC-14',
+      jiraIssueType: 'Subtarea',
+      jiraIssueTypeLevel: -1,
+    );
+    final typed = [sub, story, bug, epic, d];
+
+    List<int> typedIds(ProjectFilter flt) =>
+        filter(typed, flt, now).map((p) => p.id!).toList();
+
+    test('filtra por uno o varios tipos', () {
+      expect(typedIds(const ProjectFilter(types: {'Error'})), [11]);
+      expect(typedIds(const ProjectFilter(types: {'Error', 'Historia'})), [
+        12,
+        11,
+      ]);
+    });
+
+    test('«Sin tipo» agrupa las entradas manuales o sin sincronizar', () {
+      expect(typedIds(const ProjectFilter(types: {ProjectFilter.noType})), [4]);
+      expect(
+        typedIds(const ProjectFilter(types: {ProjectFilter.noType, 'Error'})),
+        [11, 4],
+      );
+    });
+
+    test('cuenta como un filtro activo y «Limpiar» lo quita', () {
+      const f = ProjectFilter(types: {'Error'}, sort: ProjectSort.name);
+      expect(f.activeCount, 1);
+      expect(f.cleared.types, isEmpty);
+      expect(f.cleared.sort, ProjectSort.name);
+    });
+
+    test('la búsqueda también coincide con el nombre del tipo', () {
+      expect(typedIds(const ProjectFilter(query: 'error')), [11]);
+      expect(typedIds(const ProjectFilter(query: 'EPICA')), [13]);
+    });
+
+    test(
+      'typesIn: de mayor a menor jerarquía, luego por nombre, y «Sin tipo» al final',
+      () {
+        final opts = filter.typesIn(typed);
+        expect(opts.map((o) => o.type), [
+          'Épica',
+          'Error',
+          'Historia',
+          'Subtarea',
+          ProjectFilter.noType,
+        ]);
+        expect(opts.first.level, 1);
+        expect(filter.typesIn([bug, story]).map((o) => o.type), [
+          'Error',
+          'Historia',
+        ]);
+        expect(filter.typesIn(const []), isEmpty);
+      },
+    );
+  });
+
+  group('ProjectFilterModel: tipos', () {
+    test('ida y vuelta con tipos', () {
+      final back = ProjectFilterModel.tryParse(
+        ProjectFilterModel.toJson(
+          const ProjectFilter(types: {'Historia', 'Error'}),
+        ),
+      );
+      expect(back.types, {'Error', 'Historia'});
+      expect(back.activeCount, 1);
+    });
+
+    test('lo guardado en v2 (sin tipos) se lee sin filtro de tipo', () {
+      final old = ProjectFilterModel.tryParse(
+        '{"v":2,"statuses":["En curso"],"hideDone":true,"sort":"name"}',
+      );
+      expect(old.types, isEmpty);
+      expect(old.statuses, {'En curso'});
+      expect(old.sort, ProjectSort.name);
+    });
+
+    test('un valor de tipos dañado se ignora', () {
+      final p = ProjectFilterModel.tryParse('{"v":3,"types":[1,"Error",null]}');
+      expect(p.types, {'Error'});
+    });
+  });
 }

@@ -8,6 +8,7 @@ import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/jira_status_menu.dart';
+import 'package:gestion_time_proyect/presentation/screens/issue_type_visual.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/project_form_dialog.dart';
 
 /// Detalle de un proyecto/ticket: descripción, enlace y tiempos, con acciones
@@ -173,6 +174,20 @@ class _InfoDialogState extends State<_InfoDialog> {
             tone: AppChipTone.brand,
             variant: AppChipVariant.soft,
             icon: AppIcons.jiraTicket,
+          ),
+        if (p.jiraIssueType != null)
+          AppChip(
+            label: p.jiraIssueType!,
+            variant: AppChipVariant.soft,
+            leading: widget.jira == null
+                ? IssueTypeIcon(
+                    fallback: issueTypeFallbackIcon(
+                      p.jiraIssueType,
+                      p.jiraIssueTypeLevel,
+                    ),
+                    size: 14,
+                  )
+                : issueTypeIconFor(p, widget.jira!, size: 14),
           ),
         if (p.jiraStatus != null)
           Builder(

@@ -34,6 +34,16 @@ abstract final class AppIcons {
   static const IconData link = Icons.link_rounded;
   static const IconData openExternal = Icons.open_in_new_rounded;
 
+  // Tipo de ticket de Jira: iconos propios de respaldo, para cuando aún no se tiene el
+  // icono oficial de Jira (o no se pudo descargar).
+  static const IconData issueTypeEpic = Icons.bolt_rounded;
+  static const IconData issueTypeStory = Icons.bookmark_rounded;
+  static const IconData issueTypeTask = Icons.check_box_outlined;
+  static const IconData issueTypeBug = Icons.bug_report_outlined;
+  static const IconData issueTypeSubtask =
+      Icons.subdirectory_arrow_right_rounded;
+  static const IconData issueTypeOther = Icons.label_outline_rounded;
+
   // Vista simple
   /// Volver de la vista simple a la completa.
   static const IconData restoreView = Icons.open_in_full_rounded;

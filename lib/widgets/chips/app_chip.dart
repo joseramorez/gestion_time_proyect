@@ -42,6 +42,7 @@ class AppChip extends StatelessWidget {
     this.tone = AppChipTone.neutral,
     this.variant = AppChipVariant.badge,
     this.icon,
+    this.leading,
     this.tooltip,
     this.maxWidth = ChipLimits.maxWidth,
     this.muted = false,
@@ -53,6 +54,10 @@ class AppChip extends StatelessWidget {
 
   /// Icono a la izquierda (solo con `variant: soft`).
   final IconData? icon;
+
+  /// Widget a la izquierda en lugar de `icon` (p. ej. el icono de un tipo de ticket).
+  /// Debe medir unos 14 px. Solo con `variant: soft`.
+  final Widget? leading;
 
   /// Texto al pasar el cursor. Por defecto, `label`.
   final String? tooltip;
@@ -120,8 +125,8 @@ class AppChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null && !isBadge) ...[
-            Icon(icon, size: 14, color: color),
+          if ((leading != null || icon != null) && !isBadge) ...[
+            leading ?? Icon(icon, size: 14, color: color),
             const SizedBox(width: 5),
           ],
           Flexible(child: text),

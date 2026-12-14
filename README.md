@@ -40,7 +40,7 @@ eliminaron a propósito; no las vuelvas a agregar.
 - **Buscar, filtrar y ordenar la lista:** una fila bajo el progreso del día con el cuadro de
   búsqueda (nombre, clave y descripción, sin importar mayúsculas ni tildes), el menú de **orden**
   (original, nombre, más tiempo, por estado, en curso primero) y el botón de **filtros**: estados de
-  Jira, origen (Jira/manuales), en curso/pausados, con tiempo por subir, arrastran tiempo de otro
+  Jira, tipos de ticket (Tarea, Error, Historia…), origen (Jira/manuales), en curso/pausados, con tiempo por subir, arrastran tiempo de otro
   día y ocultar finalizados (**activado por defecto**; no oculta un finalizado que corre o tiene
   tiempo por subir). Con filtros activos, o con finalizados ocultos, muestra «Mostrando X de Y» con **Limpiar** o **Mostrar finalizados**. Se recuerdan
   al reabrir la app (la búsqueda no). Solo cambian lo que se ve: el progreso del día cuenta todo.
@@ -207,7 +207,8 @@ Los archivos `generated_plugin_registrant.*`, `GeneratedPluginRegistrant.swift` 
 - **Base de datos:** la versión 2 agregó `jira_key`, la 3 `jira_logged_ms` (total enviado a
   Jira), la 4 `jira_status` y `jira_status_category`, y la 5 `jira_estimate_s`,
   `jira_remaining_s` y `jira_spent_s` (seguimiento de tiempo, en segundos; `NULL` = Jira no lo
-  informa). Las migraciones conservan los datos.
+  informa), la 8 `time_since_ms` y la 9 `jira_type`, `jira_type_icon` y `jira_type_level` (tipo
+  del ticket). Las migraciones conservan los datos.
 - **Preferencias guardadas:** `always_on_top`, `opacity` (vista completa) y `opacity_compact`
   (vista simple). Qué vista está abierta **no** se guarda.
 

@@ -68,6 +68,9 @@ class JiraIssue {
     this.estimateSeconds,
     this.remainingSeconds,
     this.spentSeconds,
+    this.issueType,
+    this.issueTypeIconUrl,
+    this.issueTypeLevel,
   });
 
   final String key;
@@ -88,6 +91,11 @@ class JiraIssue {
   final int? remainingSeconds;
   final int? spentSeconds;
 
+  /// Tipo del issue ("Tarea", "Error"…), URL de su icono y nivel de jerarquía.
+  final String? issueType;
+  final String? issueTypeIconUrl;
+  final int? issueTypeLevel;
+
   bool get isSubtask => parentKey != null;
 
   /// El ticket como entrada de la lista de la app.
@@ -104,6 +112,9 @@ class JiraIssue {
     jiraEstimateSeconds: estimateSeconds,
     jiraRemainingSeconds: remainingSeconds,
     jiraSpentSeconds: spentSeconds,
+    jiraIssueType: issueType,
+    jiraIssueTypeIconUrl: issueTypeIconUrl,
+    jiraIssueTypeLevel: issueTypeLevel,
   );
 }
 

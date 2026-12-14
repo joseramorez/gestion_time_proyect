@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:gestion_time_proyect/config/theme/theme.dart';
 import 'package:gestion_time_proyect/domain/entities/project_filter.dart';
+import 'package:gestion_time_proyect/domain/usecases/filter_projects.dart';
+import 'package:gestion_time_proyect/presentation/screens/issue_type_visual.dart';
+import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
 import 'package:gestion_time_proyect/widgets/widgets.dart';
 
-/// Filtros de la lista: estados, origen, actividad y atajos (el orden se elige en el menú de
+/// Filtros de la lista: estados, tipos, origen, actividad y atajos (el orden se elige en el menú de
 /// la barra). Los cambios se aplican en vivo: no hay botón de aplicar.
 Future<void> showListFilterDialog(
   BuildContext context,
-  ProjectsController controller,
-) {
+  ProjectsController controller, {
+  JiraController? jira,
+}) {
   return showFittedDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: const Text('Filtros'),
       content: ListenableBuilder(
         listenable: controller,
-        builder: (_, _) => AppDialogBody(child: _Body(controller: controller)),
+        builder: (_, _) => AppDialogBody(
+          child: _Body(controller: controller, jira: jira),
+        ),
       ),
       actions: [
         TextButton(
@@ -33,9 +39,10 @@ Future<void> showListFilterDialog(
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.controller});
+  const _Body({required this.controller, this.jira});
 
   final ProjectsController controller;
+  final JiraController? jira;
 
   Widget _label(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.xs),
@@ -49,11 +56,28 @@ class _Body extends StatelessWidget {
     ),
   );
 
+  /// Icono del tipo `o`: el oficial si ya se descargó (se busca una entrada de ese tipo)
+  /// y, si no, el de respaldo.
+  Widget _typeIcon(TypeOption o) {
+    final jira = this.jira;
+    final sample = controller.projects
+        .where((p) => p.jiraIssueType == o.type)
+        .firstOrNull;
+    if (jira == null || sample == null) {
+      return IssueTypeIcon(
+        fallback: issueTypeFallbackIcon(o.type, o.level),
+        size: 16,
+      );
+    }
+    return issueTypeIconFor(sample, jira);
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = controller.filter;
     void set(ProjectFilter next) => controller.setFilter(next);
     final options = controller.statusOptions;
+    final typeOptions = controller.typeOptions;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -82,6 +106,30 @@ class _Body extends StatelessWidget {
                 ),
             ],
           ),
+        // Solo tiene sentido elegir si hay más de un tipo en la lista.
+        if (typeOptions.length > 1) ...[
+          _label(context, 'Tipo'),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final o in typeOptions)
+                FilterChip(
+                  avatar: o.type == ProjectFilter.noType ? null : _typeIcon(o),
+                  label: Text(o.type),
+                  selected: f.types.contains(o.type),
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (on) => set(
+                    f.copyWith(
+                      types: on
+                          ? {...f.types, o.type}
+                          : ({...f.types}..remove(o.type)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
         _label(context, 'Origen'),
         SegmentedButton<ProjectOrigin>(
           showSelectedIcon: false,

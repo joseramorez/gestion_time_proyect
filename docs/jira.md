@@ -127,8 +127,19 @@ cronómetro:
 | Nombre | `KEY-12 Resumen` |
 | Descripción | Texto plano de la descripción de Jira. En subtareas empieza por "Subtarea de KEY-1". |
 | Enlace | `https://<sitio>.atlassian.net/browse/KEY-12` |
+| Tipo | El tipo del ticket en Jira (Tarea, Error, Historia, Épica, Subtarea…): icono delante del nombre en la tarjeta, etiqueta en el detalle y filtro «Tipo» en la lista (la búsqueda también lo reconoce) |
 | Estado | El estado del ticket en Jira ("Por hacer", "En curso", "Listo"…), como etiqueta de color en la tarjeta y en el detalle |
 | Seguimiento de tiempo | La estimación original, el tiempo registrado y el restante del ticket en Jira, en el detalle (icono ⓘ) |
+
+**Tipo de ticket.** Se lee de `fields.issuetype` (nombre, URL del icono y nivel de jerarquía) tanto
+en la búsqueda como al refrescar por clave, con el mismo permiso de lectura (`read:jira-work`). El
+**icono oficial** de cada tipo se descarga una sola vez por tipo y se guarda en la carpeta de datos
+de la app (`jira_icons/`), así que al reabrirla aparece sin red. La URL que da Jira apunta a
+`<sitio>.atlassian.net`, que no acepta el token OAuth; por eso se pide el mismo avatar por
+`api.atlassian.com/ex/jira/<cloudId>/rest/api/3/universal_avatar/…` en PNG. Mientras no llega (o si
+no se puede descargar: sin permiso, sin red, icono sin id) se muestra un **icono propio** según el
+tipo (error, historia, tarea, épica, subtarea u otro); un fallo de este tipo nunca muestra un error
+ni pide iniciar sesión de nuevo. Las entradas manuales no tienen tipo («Sin tipo» en el filtro).
 
 **Seguimiento de tiempo.** El detalle del ticket muestra una sección *Seguimiento de tiempo ·
 Jira* con tres valores y una barra de progreso:
@@ -301,7 +312,7 @@ como de hoy; si el ticket trae tiempo de un día anterior, su diálogo avisa de 
 del día para anotarlo en el día trabajado.
 
 Al actualizar a esta versión se **borran** las tablas `work_intervals` y `day_cuts` del
-historial de la versión anterior (la base pasa a v7 y luego a v8, que añade `time_since_ms`); proyectos, ajustes y lo subido se
+historial de la versión anterior (la base pasa a v7, luego a v8, que añade `time_since_ms`, y a v9, que añade el tipo de ticket); proyectos, ajustes y lo subido se
 conservan. **Sin verificar contra Jira real:** el envío de worklogs se probó con Atlassian
 simulado.
 
@@ -355,7 +366,9 @@ simulado.
 | `lib/data/datasources/secret_store.dart` | Almacén seguro (real) y en memoria (pruebas) |
 | `lib/presentation/screens/dialogs/jira_dialog.dart` | Diálogo: credenciales, URL de callback con botón Copiar, sesión, sincronizar |
 | `lib/widgets/chips/status_chip.dart` | Etiqueta de estado con color por categoría |
-| `lib/domain/entities/jira_live.dart` | Datos de Jira que cambian solos (estado y seguimiento de tiempo), usados para refrescar |
+| `lib/domain/entities/jira_live.dart` | Datos de Jira que cambian solos (estado, seguimiento de tiempo y tipo), usados para refrescar |
+| `lib/data/datasources/icon_cache.dart` | Caché en disco (`FileIconCache`) y en memoria (pruebas) de los iconos de tipo de ticket |
+| `lib/presentation/screens/issue_type_visual.dart` | Icono de un ticket: el oficial si ya se descargó y, si no, el propio de respaldo (`ClassifyIssueType`) |
 | `lib/presentation/screens/dialogs/jira_cut_dialog.dart` | Diálogo de corte: resumen en vivo, tiempo y comentario editables, envío |
 | `test/jira_test.dart` | Pruebas con Atlassian simulado, incluido el servidor local real |
 | `test/jira_cut_test.dart` | Pruebas del corte (incluido el tiempo editado), del permiso de escritura, del formato de fecha y de la migración de la base de datos |

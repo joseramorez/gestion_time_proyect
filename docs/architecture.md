@@ -26,7 +26,7 @@ lib/
 │                                    PrepareWorklog, FindStaleJiraKeys, EvaluateGoal,
 │                                    SplitMinutes
 ├── data/                            cómo se guardan y se piden los datos
-│   ├── datasources/                 AppDatabase (SQLite), JiraApi, JiraOAuth, SecretStore
+│   ├── datasources/                 AppDatabase (SQLite), JiraApi, JiraOAuth, SecretStore, IconCache
 │   ├── models/                      conversión entidad ⇄ SQLite/JSON (ProjectModel, JiraSessionModel…)
 │   └── repository/                  ProjectsRepositoryImpl, WorkLogRepositoryImpl
 ├── presentation/

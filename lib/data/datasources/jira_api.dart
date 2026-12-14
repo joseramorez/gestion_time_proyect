@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -228,6 +229,7 @@ class JiraApi {
         : null;
     final status = _parseStatus(fields['status']);
     final tracking = _parseTracking(fields['timetracking']);
+    final type = _parseIssueType(fields['issuetype']);
     return JiraIssue(
       key: key,
       summary: (fields['summary'] as String?) ?? '',
@@ -239,7 +241,73 @@ class JiraApi {
       estimateSeconds: tracking.estimate,
       remainingSeconds: tracking.remaining,
       spentSeconds: tracking.spent,
+      issueType: type?.name,
+      issueTypeIconUrl: type?.iconUrl,
+      issueTypeLevel: type?.level,
     );
+  }
+
+  /// `fields.issuetype` → nombre, URL del icono y nivel de jerarquía (−1 subtarea,
+  /// 0 estándar, 1+ épica). Si Jira no informa el nivel pero marca `subtask`, es −1.
+  static ({String name, String? iconUrl, int? level})? _parseIssueType(
+    Object? raw,
+  ) {
+    if (raw is! Map) return null;
+    final name = raw['name'];
+    if (name is! String || name.isEmpty) return null;
+    final icon = raw['iconUrl'];
+    final level =
+        (raw['hierarchyLevel'] as num?)?.toInt() ??
+        (raw['subtask'] == true ? -1 : null);
+    return (
+      name: name,
+      iconUrl: icon is String && icon.isNotEmpty ? icon : null,
+      level: level,
+    );
+  }
+
+  /// Id del avatar del tipo de ticket dentro de la URL de su icono
+  /// (`…/universal_avatar/view/type/issuetype/avatar/10318` o `…viewavatar?avatarId=10318`).
+  /// `null` si la URL no trae un id (p. ej. un icono estático antiguo).
+  static String? avatarIdOf(String? iconUrl) {
+    if (iconUrl == null) return null;
+    final m =
+        RegExp(r'/avatar/(\d+)').firstMatch(iconUrl) ??
+        RegExp(r'[?&]avatarId=(\d+)').firstMatch(iconUrl);
+    return m?.group(1);
+  }
+
+  /// Descarga el icono (PNG) de un tipo de ticket. La URL que da Jira apunta a
+  /// `<sitio>.atlassian.net`, que no acepta el token OAuth: se pide el mismo avatar por
+  /// la pasarela `api.atlassian.com`. Es un adorno, así que cualquier fallo (sin id,
+  /// sin permiso, no es una imagen, red caída) devuelve `null` y nunca lanza: no debe
+  /// provocar un refresco de sesión ni un error visible.
+  Future<Uint8List?> issueTypeIcon({
+    required String accessToken,
+    required JiraSite site,
+    required String iconUrl,
+  }) async {
+    final id = avatarIdOf(iconUrl);
+    if (id == null) return null;
+    try {
+      final res = await _http.get(
+        Uri.https(
+          'api.atlassian.com',
+          '/ex/jira/${site.id}/rest/api/3/universal_avatar/view/type/issuetype/avatar/$id',
+          {'size': 'medium', 'format': 'png'},
+        ),
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'Accept': 'image/png',
+        },
+      );
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      final type = res.headers['content-type'] ?? '';
+      if (!type.startsWith('image/') || type.contains('svg')) return null;
+      return res.bodyBytes;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// `fields.timetracking` → segundos. El campo falta si el seguimiento de tiempo
@@ -292,7 +360,7 @@ class JiraApi {
           '/ex/jira/${site.id}/rest/api/3/search/jql',
           {
             'jql': 'key in (${chunk.join(',')})',
-            'fields': 'status,timetracking',
+            'fields': 'status,timetracking,issuetype',
             'maxResults': '100',
           },
         ),
@@ -322,12 +390,16 @@ class JiraApi {
         final status = _parseStatus(fields?['status']);
         if (status == null) continue;
         final t = _parseTracking(fields?['timetracking']);
+        final type = _parseIssueType(fields?['issuetype']);
         result[issue['key'] as String] = JiraLive(
           status: status.status,
           category: status.category,
           estimateSeconds: t.estimate,
           remainingSeconds: t.remaining,
           spentSeconds: t.spent,
+          issueType: type?.name,
+          issueTypeIconUrl: type?.iconUrl,
+          issueTypeLevel: type?.level,
         );
       }
     }

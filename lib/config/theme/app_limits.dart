@@ -119,6 +119,11 @@ abstract final class TileLimits {
   /// Líneas del nombre.
   static const int nameMaxLines = 1;
 
+  /// Icono del tipo de ticket (Tarea, Error…) delante del nombre, y su separación. Va en
+  /// la línea del nombre, no en la de controles: no le quita ancho al hueco del estado.
+  static const double typeIcon = 16;
+  static const double typeIconGap = 5;
+
   /// Ancho que ocupan los elementos de ancho fijo de la fila.
   static double fixedWidth({int actions = maxActions}) =>
       AppIconButtonSize.large.box +

@@ -7,6 +7,10 @@ import 'package:gestion_time_proyect/domain/usecases/prepare_worklog.dart';
 /// `done`), para ofrecerlo como filtro.
 typedef StatusOption = ({String status, String? category});
 
+/// Un tipo de ticket de Jira presente en la lista, con su nivel de jerarquía y la URL
+/// de su icono, para ofrecerlo como filtro.
+typedef TypeOption = ({String type, int? level, String? iconUrl});
+
 /// Aplica a la lista de entradas la búsqueda, los filtros y el orden de un
 /// [ProjectFilter]. Es pura: recibe `now` y no toca nada.
 ///
@@ -59,6 +63,38 @@ class FilterProjects {
     return list;
   }
 
+  /// Tipos de ticket distintos presentes en `projects`: primero los de mayor jerarquía
+  /// (épica → estándar → subtarea) y luego por nombre. «Sin tipo» va al final si hay
+  /// entradas sin tipo (manuales o aún sin sincronizar).
+  List<TypeOption> typesIn(Iterable<Project> projects) {
+    final seen = <String, TypeOption>{};
+    var anyWithout = false;
+    for (final p in projects) {
+      final t = p.jiraIssueType;
+      if (t == null) {
+        anyWithout = true;
+      } else {
+        seen.putIfAbsent(
+          t,
+          () => (
+            type: t,
+            level: p.jiraIssueTypeLevel,
+            iconUrl: p.jiraIssueTypeIconUrl,
+          ),
+        );
+      }
+    }
+    final list = seen.values.toList()
+      ..sort((a, b) {
+        final c = (b.level ?? 0).compareTo(a.level ?? 0);
+        return c != 0 ? c : normalize(a.type).compareTo(normalize(b.type));
+      });
+    if (anyWithout) {
+      list.add((type: ProjectFilter.noType, level: null, iconUrl: null));
+    }
+    return list;
+  }
+
   /// Minúsculas y sin tildes, para buscar sin importar cómo esté escrito.
   static String normalize(String text) {
     const from = 'áàäâãéèëêíìïîóòöôõúùüûñç';
@@ -79,11 +115,17 @@ class FilterProjects {
     String today,
   ) {
     if (query.isNotEmpty) {
-      final haystack = normalize('${p.name} ${p.jiraKey ?? ''} ${p.description}');
+      final haystack = normalize(
+        '${p.name} ${p.jiraKey ?? ''} ${p.jiraIssueType ?? ''} ${p.description}',
+      );
       if (!haystack.contains(query)) return false;
     }
     if (f.statuses.isNotEmpty &&
         !f.statuses.contains(p.jiraStatus ?? ProjectFilter.noStatus)) {
+      return false;
+    }
+    if (f.types.isNotEmpty &&
+        !f.types.contains(p.jiraIssueType ?? ProjectFilter.noType)) {
       return false;
     }
     switch (f.origin) {

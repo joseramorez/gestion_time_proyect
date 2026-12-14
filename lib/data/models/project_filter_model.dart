@@ -7,8 +7,9 @@ import 'package:gestion_time_proyect/domain/entities/project_filter.dart';
 /// (cualquier problema → sin filtros).
 abstract final class ProjectFilterModel {
   static String toJson(ProjectFilter f) => jsonEncode({
-    'v': 2,
+    'v': 3,
     'statuses': f.statuses.toList()..sort(),
+    'types': f.types.toList()..sort(),
     'origin': f.origin.name,
     'activity': f.activity.name,
     'onlyUploadable': f.onlyUploadable,
@@ -32,6 +33,10 @@ abstract final class ProjectFilterModel {
         statuses: {
           for (final s in (m['statuses'] as List?) ?? const [])
             if (s is String) s,
+        },
+        types: {
+          for (final t in (m['types'] as List?) ?? const [])
+            if (t is String) t,
         },
         origin: pick(ProjectOrigin.values, m['origin'], ProjectOrigin.all),
         activity: pick(ProjectActivity.values, m['activity'], ProjectActivity.all),

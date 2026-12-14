@@ -4,6 +4,7 @@ library;
 
 export 'package:gestion_time_proyect/widgets/buttons/app_icon_button.dart';
 export 'package:gestion_time_proyect/widgets/chips/app_chip.dart';
+export 'package:gestion_time_proyect/widgets/chips/issue_type_icon.dart';
 export 'package:gestion_time_proyect/widgets/chips/status_chip.dart';
 export 'package:gestion_time_proyect/widgets/dialogs/fitted_dialog.dart';
 export 'package:gestion_time_proyect/widgets/inputs/app_text_field.dart';

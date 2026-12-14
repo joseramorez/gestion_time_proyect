@@ -80,7 +80,8 @@ Ninguna pantalla usa `Icons.*` directamente.
 | `AppIconButton` | `buttons/` | único botón de icono | exige `tooltip`; 3 tamaños; 3 variantes (`plain`, `tonal`, `filled`); fija los colores de `tonal`/`filled` para que una `AppBar` no los pise |
 | `AppTextField` | `inputs/` | único campo de texto | constructores: normal, `.multiline` (tope `FieldLimits`), `.secret`, `.digits` (solo dígitos, centrado, máximo de dígitos) |
 | `RobustPaste` | `inputs/` | `Ctrl+V` con reintentos | ya aplicado dentro de `showFittedDialog` |
-| `AppChip` | `chips/` | estado o dato corto | una línea; `maxWidth` ≤ `ChipLimits.maxWidth`; tonos `neutral`, `accent`, `success`, `danger`, `brand`; variantes `badge` (con borde) y `soft` (plana, con icono); `muted` = "aún sin dato" |
+| `AppChip` | `chips/` | estado o dato corto | una línea; `maxWidth` ≤ `ChipLimits.maxWidth`; tonos `neutral`, `accent`, `success`, `danger`, `brand`; variantes `badge` (con borde) y `soft` (plana, con `icon` o con un `leading` propio de ~14 px); `muted` = "aún sin dato" |
+| `IssueTypeIcon` | `chips/` | icono del tipo de un ticket | `size`×`size` fijos (la fila no salta al llegar la imagen); `bytes` = PNG oficial de Jira, o el `fallback` (un `AppIcons.issueType*`) si no hay o no se puede pintar |
 | `JiraStatusChip` | `chips/` | estado de un ticket de Jira | traduce la *categoría* de Jira a un tono (`done` → verde, `indeterminate` → acento, `new` → neutro) |
 | `AppPanel` | `layout/` | caja redondeada que agrupa contenido | variantes `filled` y `outlined`; con `onTap` es pulsable |
 | `AppSectionLabel` | `layout/` | rótulo de sección | se escribe en minúsculas normales y el componente lo pone en mayúsculas |
@@ -111,6 +112,11 @@ Ninguna pantalla usa `Icons.*` directamente.
 
 
 ## Búsqueda y filtros de la lista
+
+- **Tipo de ticket:** en la tarjeta va un `IssueTypeIcon` (`TileLimits.typeIcon` = 16 px, separación
+  `typeIconGap`) **delante del nombre**, no en la fila de controles: así el hueco de la etiqueta de
+  estado conserva sus 87 px a 360 px. En el detalle es una `AppChip` `soft` con `leading`. El filtro
+  «Tipo» del diálogo solo aparece si hay más de un tipo en la lista.
 
 - `AppTextField.search(controller:, label:, onChanged:)`: campo denso de una línea con lupa y botón
   de borrar (`AppIcons.clear`). Es la única forma de poner un cuadro de búsqueda.

@@ -60,6 +60,13 @@ class FakeProjectsRepository implements ProjectsRepository {
       jiraEstimateSeconds: issue.jiraEstimateSeconds,
       jiraRemainingSeconds: issue.jiraRemainingSeconds,
       jiraSpentSeconds: issue.jiraSpentSeconds,
+      jiraIssueType: issue.jiraIssueType ?? old.jiraIssueType,
+      jiraIssueTypeIconUrl: issue.jiraIssueType != null
+          ? issue.jiraIssueTypeIconUrl
+          : old.jiraIssueTypeIconUrl,
+      jiraIssueTypeLevel: issue.jiraIssueType != null
+          ? issue.jiraIssueTypeLevel
+          : old.jiraIssueTypeLevel,
     );
     return false;
   }
@@ -85,6 +92,13 @@ class FakeProjectsRepository implements ProjectsRepository {
         jiraEstimateSeconds: v.estimateSeconds,
         jiraRemainingSeconds: v.remainingSeconds,
         jiraSpentSeconds: v.spentSeconds,
+        jiraIssueType: v.issueType ?? old.jiraIssueType,
+        jiraIssueTypeIconUrl: v.issueType != null
+            ? v.issueTypeIconUrl
+            : old.jiraIssueTypeIconUrl,
+        jiraIssueTypeLevel: v.issueType != null
+            ? v.issueTypeLevel
+            : old.jiraIssueTypeLevel,
       );
     });
   }

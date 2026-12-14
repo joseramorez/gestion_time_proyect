@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gestion_time_proyect/config/theme/theme.dart';
 import 'package:gestion_time_proyect/domain/entities/project_filter.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/list_filter_dialog.dart';
+import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
 import 'package:gestion_time_proyect/widgets/widgets.dart';
 
@@ -18,9 +19,12 @@ String sortLabel(ProjectSort sort) => switch (sort) {
 /// añade una línea «Mostrando X de Y · Limpiar». Una fila para no quitarle alto a la lista
 /// en la ventana mínima.
 class ListFilterBar extends StatefulWidget {
-  const ListFilterBar({super.key, required this.controller});
+  const ListFilterBar({super.key, required this.controller, this.jira});
 
   final ProjectsController controller;
+
+  /// Si se da, el diálogo de filtros muestra los iconos oficiales de cada tipo de ticket.
+  final JiraController? jira;
 
   @override
   State<ListFilterBar> createState() => _ListFilterBarState();
@@ -118,7 +122,11 @@ class _ListFilterBarState extends State<ListFilterBar> {
                         variant: active > 0
                             ? AppIconButtonVariant.tonal
                             : AppIconButtonVariant.plain,
-                        onPressed: () => showListFilterDialog(context, _c),
+                        onPressed: () => showListFilterDialog(
+                          context,
+                          _c,
+                          jira: widget.jira,
+                        ),
                       ),
                     ),
                   ],

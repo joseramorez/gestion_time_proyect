@@ -13,6 +13,7 @@ class ProjectFilter {
   const ProjectFilter({
     this.query = '',
     this.statuses = const {},
+    this.types = const {},
     this.origin = ProjectOrigin.all,
     this.activity = ProjectActivity.all,
     this.onlyUploadable = false,
@@ -25,6 +26,9 @@ class ProjectFilter {
   /// sincronizar) en el filtro de estados.
   static const noStatus = 'Sin estado';
 
+  /// Nombre con el que se agrupan las entradas sin tipo de Jira en el filtro de tipos.
+  static const noType = 'Sin tipo';
+
   static const initial = ProjectFilter();
 
   /// Texto a buscar en nombre, clave y descripción.
@@ -32,6 +36,9 @@ class ProjectFilter {
 
   /// Estados de Jira a mostrar; vacío = todos.
   final Set<String> statuses;
+
+  /// Tipos de ticket de Jira a mostrar ("Tarea", "Error"…); vacío = todos.
+  final Set<String> types;
   final ProjectOrigin origin;
   final ProjectActivity activity;
 
@@ -52,6 +59,7 @@ class ProjectFilter {
   int get activeCount =>
       (query.trim().isEmpty ? 0 : 1) +
       (statuses.isEmpty ? 0 : 1) +
+      (types.isEmpty ? 0 : 1) +
       (origin == ProjectOrigin.all ? 0 : 1) +
       (activity == ProjectActivity.all ? 0 : 1) +
       (onlyUploadable ? 1 : 0) +
@@ -66,6 +74,7 @@ class ProjectFilter {
   ProjectFilter copyWith({
     String? query,
     Set<String>? statuses,
+    Set<String>? types,
     ProjectOrigin? origin,
     ProjectActivity? activity,
     bool? onlyUploadable,
@@ -75,6 +84,7 @@ class ProjectFilter {
   }) => ProjectFilter(
     query: query ?? this.query,
     statuses: statuses ?? this.statuses,
+    types: types ?? this.types,
     origin: origin ?? this.origin,
     activity: activity ?? this.activity,
     onlyUploadable: onlyUploadable ?? this.onlyUploadable,

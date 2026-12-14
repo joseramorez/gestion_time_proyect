@@ -10,6 +10,7 @@ import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/domain/errors/jira_exceptions.dart';
 import 'package:gestion_time_proyect/data/models/jira_session_model.dart';
 import 'package:gestion_time_proyect/core/utils/duration_format.dart';
+import 'package:gestion_time_proyect/data/datasources/icon_cache.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_oauth.dart';
 import 'package:gestion_time_proyect/data/datasources/secret_store.dart';
 
@@ -20,6 +21,7 @@ class JiraController extends ChangeNotifier {
     required this._store,
     required this._oauth,
     required this._api,
+    this._iconCache,
     this.defaultClientId = '',
     this.defaultClientSecret = '',
   });
@@ -45,6 +47,7 @@ class JiraController extends ChangeNotifier {
   final SecretStore _store;
   final JiraOAuth _oauth;
   final JiraApi _api;
+  final IconCache? _iconCache;
 
   // Reglas de negocio (dominio): qué registro se envía y qué tickets refrescar.
   final _prepareWorklog = const PrepareWorklog();
@@ -64,6 +67,70 @@ class JiraController extends ChangeNotifier {
   bool get busy => _busy;
   String? get error => _error;
   String? get message => _message;
+
+  // Iconos oficiales de los tipos de ticket (PNG), por `<sitio>_<avatar>`. Se leen del
+  // disco y, si faltan, se descargan una sola vez por ejecución (haya salido bien o no).
+  final Map<String, Uint8List> _typeIcons = {};
+  final Set<String> _typeIconDiskChecked = {};
+  final Set<String> _typeIconNetTried = {};
+
+  /// Clave del icono del tipo de `project` (depende del sitio de la sesión), o `null`
+  /// si no hay sesión o la entrada no trae un icono descargable.
+  String? _typeIconKey(Project project) {
+    final site = _session?.siteId;
+    final id = JiraApi.avatarIdOf(project.jiraIssueTypeIconUrl);
+    return site == null || id == null ? null : '${site}_$id';
+  }
+
+  /// Icono oficial del tipo del ticket, si ya se tiene. `null` → usar el de respaldo.
+  Uint8List? typeIconFor(Project project) {
+    final key = _typeIconKey(project);
+    return key == null ? null : _typeIcons[key];
+  }
+
+  /// Trae los iconos de los tipos de las entradas dadas: primero de la caché del disco y,
+  /// con `network`, descargándolos de Jira los que falten (uno por tipo, sin repetir).
+  /// Es un adorno: no usa `busy`, no muestra errores y nunca lanza.
+  Future<void> loadTypeIcons(
+    Iterable<Project> projects, {
+    bool network = true,
+  }) async {
+    final session = _session;
+    if (session == null) return;
+    var changed = false;
+    final done = <String>{};
+    for (final p in projects) {
+      final url = p.jiraIssueTypeIconUrl;
+      final key = _typeIconKey(p);
+      if (url == null || key == null) continue;
+      if (_typeIcons.containsKey(key) || !done.add(key)) continue;
+      try {
+        if (_typeIconDiskChecked.add(key)) {
+          final cached = await _iconCache?.read(key);
+          if (cached != null) {
+            _typeIcons[key] = cached;
+            changed = true;
+            continue;
+          }
+        }
+        if (!network || !_typeIconNetTried.add(key)) continue;
+        final bytes = await _withToken(
+          (s) => _api.issueTypeIcon(
+            accessToken: s.tokens.accessToken,
+            site: s.site,
+            iconUrl: url,
+          ),
+        );
+        if (bytes == null) continue;
+        _typeIcons[key] = bytes;
+        changed = true;
+        await _iconCache?.write(key, bytes);
+      } catch (_) {
+        // un icono que no llega nunca debe molestar
+      }
+    }
+    if (changed) notifyListeners();
+  }
 
   Future<void> load() async {
     if (hasBuildCredentials) {
@@ -146,7 +213,13 @@ class JiraController extends ChangeNotifier {
   }
 
   /// Trae las tareas y subtareas asignadas al usuario e incorpora a la lista.
-  Future<void> sync(ProjectsController projects) => _run(() async {
+  Future<void> sync(ProjectsController projects) async {
+    await _run(() => _syncAction(projects));
+    // Con el mensaje ya mostrado y `busy` libre: trae los iconos de los tipos nuevos.
+    if (_error == null) await loadTypeIcons(projects.projects);
+  }
+
+  Future<void> _syncAction(ProjectsController projects) async {
     final issues = await _withToken(
       (s) => _api.assignedToMe(accessToken: s.tokens.accessToken, site: s.site),
     );
@@ -190,7 +263,7 @@ class JiraController extends ChangeNotifier {
       if (refreshFailed)
         'No se pudo refrescar el estado de tickets anteriores.',
     ].join(' ');
-  });
+  }
 
   /// Límites del tiempo de un corte (reglas en `PrepareWorklog`).
   static const minLogSeconds = PrepareWorklog.minSeconds;

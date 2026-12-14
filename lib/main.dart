@@ -5,6 +5,7 @@ import 'package:gestion_time_proyect/config/theme/theme.dart';
 import 'package:gestion_time_proyect/core/services/startup_service.dart';
 import 'package:gestion_time_proyect/core/services/window_service.dart';
 import 'package:gestion_time_proyect/data/datasources/app_database.dart';
+import 'package:gestion_time_proyect/data/datasources/icon_cache.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_api.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_oauth.dart';
 import 'package:gestion_time_proyect/data/datasources/secret_store.dart';
@@ -44,10 +45,13 @@ Future<void> main() async {
           launchUrl(url, mode: LaunchMode.externalApplication),
     ),
     api: JiraApi(utcOffset: AppEnv.workUtcOffset),
+    iconCache: FileIconCache(),
     defaultClientId: const String.fromEnvironment('JIRA_CLIENT_ID'),
     defaultClientSecret: const String.fromEnvironment('JIRA_CLIENT_SECRET'),
   );
   await jira.load();
+  // Iconos de tipo ya descargados antes: salen del disco, sin red.
+  await jira.loadTypeIcons(controller.projects, network: false);
 
   daily = DailyController(
     controller,

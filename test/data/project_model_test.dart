@@ -18,6 +18,9 @@ void main() {
       jiraEstimateSeconds: 7200,
       jiraRemainingSeconds: 3600,
       jiraSpentSeconds: 3600,
+      jiraIssueType: 'Error',
+      jiraIssueTypeIconUrl: 'https://x.test/avatar/10318',
+      jiraIssueTypeLevel: 0,
     );
     final back = ProjectModel.fromMap(ProjectModel.toMap(original));
 
@@ -34,6 +37,9 @@ void main() {
     expect(back.jiraEstimateSeconds, 7200);
     expect(back.jiraRemainingSeconds, 3600);
     expect(back.jiraSpentSeconds, 3600);
+    expect(back.jiraIssueType, 'Error');
+    expect(back.jiraIssueTypeIconUrl, 'https://x.test/avatar/10318');
+    expect(back.jiraIssueTypeLevel, 0);
   });
 
   test('lo que Jira no informa sigue siendo null (no se convierte en 0)', () {
@@ -42,6 +48,9 @@ void main() {
     expect(back.jiraEstimateSeconds, isNull);
     expect(back.jiraRemainingSeconds, isNull);
     expect(back.jiraSpentSeconds, isNull);
+    expect(back.jiraIssueType, isNull);
+    expect(back.jiraIssueTypeIconUrl, isNull);
+    expect(back.jiraIssueTypeLevel, isNull);
     expect(back.jiraKey, isNull);
     expect(back.startedAtMs, isNull);
   });

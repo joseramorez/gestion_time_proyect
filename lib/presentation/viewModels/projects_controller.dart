@@ -159,6 +159,9 @@ class ProjectsController extends ChangeNotifier {
   /// Estados de Jira presentes en la lista, para ofrecerlos como filtro.
   List<StatusOption> get statusOptions => _filterProjects.statusesIn(_projects);
 
+  /// Tipos de ticket de Jira presentes en la lista, para ofrecerlos como filtro.
+  List<TypeOption> get typeOptions => _filterProjects.typesIn(_projects);
+
   /// Cambia la búsqueda, los filtros o el orden. Se guardan al instante, salvo la
   /// búsqueda (cambiarla no escribe nada).
   Future<void> setFilter(ProjectFilter value) async {

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_time_proyect/domain/entities/issue_type_kind.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/domain/usecases/apply_jira_cut.dart';
+import 'package:gestion_time_proyect/domain/usecases/classify_issue_type.dart';
 import 'package:gestion_time_proyect/domain/usecases/clear_project.dart';
 import 'package:gestion_time_proyect/domain/usecases/find_stale_jira_keys.dart';
 import 'package:gestion_time_proyect/domain/usecases/pause_project.dart';
@@ -196,6 +198,37 @@ void main() {
 
     test('si todas volvieron, no hay nada que refrescar', () {
       expect(const FindStaleJiraKeys()([jira('A-1')], {'A-1'}), isEmpty);
+    });
+  });
+
+  group('ClassifyIssueType', () {
+    const classify = ClassifyIssueType();
+
+    test('el nivel de jerarquía manda sobre el nombre', () {
+      expect(classify('Bug', -1), IssueTypeKind.subtask);
+      expect(classify('Lo que sea', 1), IssueTypeKind.epic);
+      expect(classify('Tarea', 0), IssueTypeKind.task);
+    });
+
+    test('por nombre, en español o inglés, sin mayúsculas ni tildes', () {
+      expect(classify('Bug', 0), IssueTypeKind.bug);
+      expect(classify('ERROR', null), IssueTypeKind.bug);
+      expect(classify('Defecto', null), IssueTypeKind.bug);
+      expect(classify('Fallo crítico', null), IssueTypeKind.bug);
+      expect(classify('Historia', 0), IssueTypeKind.story);
+      expect(classify('User Story', 0), IssueTypeKind.story);
+      expect(classify('Tarea', 0), IssueTypeKind.task);
+      expect(classify('Task', 0), IssueTypeKind.task);
+      expect(classify('Épica', null), IssueTypeKind.epic);
+      expect(classify('Epic', null), IssueTypeKind.epic);
+      expect(classify('Subtarea', null), IssueTypeKind.subtask);
+      expect(classify('Sub-task', null), IssueTypeKind.subtask);
+    });
+
+    test('desconocido o vacío → other', () {
+      expect(classify('Mejora', 0), IssueTypeKind.other);
+      expect(classify('', null), IssueTypeKind.other);
+      expect(classify(null, null), IssueTypeKind.other);
     });
   });
 }

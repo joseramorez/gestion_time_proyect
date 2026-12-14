@@ -4,6 +4,7 @@ import 'package:gestion_time_proyect/core/services/window_service.dart';
 import 'package:gestion_time_proyect/presentation/screens/close_guard.dart';
 import 'package:gestion_time_proyect/presentation/screens/compact_view.dart';
 import 'package:gestion_time_proyect/presentation/screens/day_progress_bar.dart';
+import 'package:gestion_time_proyect/presentation/screens/issue_type_visual.dart';
 import 'package:gestion_time_proyect/presentation/screens/list_filter_bar.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/daily_controller.dart';
 
@@ -282,7 +283,7 @@ class HomePage extends StatelessWidget {
                 onCut: () => showDayCutDialog(context, daily, jira, controller),
               ),
               if (controller.projects.isNotEmpty)
-                ListFilterBar(controller: controller),
+                ListFilterBar(controller: controller, jira: jira),
               Expanded(
                 child: controller.projects.isNotEmpty && projects.isEmpty
                     ? AppEmptyState(
@@ -558,14 +559,25 @@ class ProjectTile extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 2, right: AppSpacing.sm),
-            child: Text(
-              project.name,
-              maxLines: TileLimits.nameMaxLines,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: AppFontSize.body,
-              ),
+            child: Row(
+              children: [
+                // Tipo del ticket (Tarea, Error…): icono oficial de Jira o el de respaldo.
+                if (project.jiraIssueType != null) ...[
+                  issueTypeIconFor(project, jira),
+                  const SizedBox(width: TileLimits.typeIconGap),
+                ],
+                Expanded(
+                  child: Text(
+                    project.name,
+                    maxLines: TileLimits.nameMaxLines,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: AppFontSize.body,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
