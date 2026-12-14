@@ -71,6 +71,7 @@ class JiraIssue {
     this.issueType,
     this.issueTypeIconUrl,
     this.issueTypeLevel,
+    this.assigneeId,
   });
 
   final String key;
@@ -95,6 +96,10 @@ class JiraIssue {
   final String? issueType;
   final String? issueTypeIconUrl;
   final int? issueTypeLevel;
+
+  /// `accountId` de Jira de quien tiene asignado el ticket. En la búsqueda de «asignados a
+  /// mí» siempre es el propio usuario: de ahí se aprende quién es.
+  final String? assigneeId;
 
   bool get isSubtask => parentKey != null;
 

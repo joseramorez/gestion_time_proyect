@@ -7,6 +7,7 @@ import 'package:gestion_time_proyect/presentation/viewModels/projects_controller
 import 'package:gestion_time_proyect/data/datasources/jira_api.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_entities.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
+import 'package:gestion_time_proyect/domain/entities/worklog_entry.dart';
 import 'package:gestion_time_proyect/domain/errors/jira_exceptions.dart';
 import 'package:gestion_time_proyect/data/models/jira_session_model.dart';
 import 'package:gestion_time_proyect/core/utils/duration_format.dart';
@@ -43,6 +44,10 @@ class JiraController extends ChangeNotifier {
   static const _kClientId = 'jira_client_id';
   static const _kClientSecret = 'jira_client_secret';
   static const _kSession = 'jira_session';
+
+  /// `accountId` de Jira del usuario (no es un secreto; vive junto a la sesión y se borra con
+  /// ella). Lo necesita el acumulado semanal para quedarse con sus propios registros.
+  static const _kAccountId = 'jira_account_id';
 
   final SecretStore _store;
   final JiraOAuth _oauth;
@@ -228,6 +233,10 @@ class JiraController extends ChangeNotifier {
       for (final i in issues) i.toProject(),
     ]);
 
+    // Todos esos tickets están asignados al usuario: su `assignee` es él mismo.
+    final me = issues.map((i) => i.assigneeId).whereType<String>().firstOrNull;
+    if (me != null) await _store.write(_kAccountId, me);
+
     // La consulta solo trae pendientes asignados a ti. Los ya importados que
     // dejaron de aparecer (p. ej. pasaron a "Listo") se quedarían con el estado
     // y el seguimiento de tiempo viejos, así que se refrescan aparte.
@@ -400,6 +409,54 @@ class JiraController extends ChangeNotifier {
 
   static const _noTransitions = <JiraTransition>[];
 
+  /// Registros de trabajo del usuario en Jira entre `from` y `to` (fechas locales, `to` no
+  /// incluido), de cualquier ticket, lo haya cargado desde esta app o no. Devuelve la lista
+  /// o el texto del error (sin sesión, sin red, sin poder identificar la cuenta…). No usa
+  /// `busy`: es una lectura de fondo.
+  Future<({List<WorklogEntry> entries, String? error})> myWorklogs(
+    DateTime from,
+    DateTime to,
+  ) async {
+    if (_session == null) {
+      return (entries: const <WorklogEntry>[], error: 'Inicia sesión en Jira primero.');
+    }
+    try {
+      final entries = await _withToken((s) async {
+        var id = await _store.read(_kAccountId);
+        if (id == null || id.isEmpty) {
+          id = await _api.myAccountId(
+            accessToken: s.tokens.accessToken,
+            site: s.site,
+          );
+          if (id == null) {
+            throw JiraApiException(
+              'No se pudo identificar tu cuenta de Jira (no tienes tickets asignados). '
+              'Sincroniza cuando tengas alguno asignado.',
+            );
+          }
+          await _store.write(_kAccountId, id);
+        }
+        return _api.worklogsOf(
+          accessToken: s.tokens.accessToken,
+          site: s.site,
+          accountId: id,
+          from: from,
+          to: to,
+        );
+      });
+      return (entries: entries, error: null);
+    } on JiraAuthException catch (e) {
+      return (entries: const <WorklogEntry>[], error: e.message);
+    } on JiraApiException catch (e) {
+      return (entries: const <WorklogEntry>[], error: e.message);
+    } catch (e) {
+      return (
+        entries: const <WorklogEntry>[],
+        error: 'Error de red o inesperado: $e',
+      );
+    }
+  }
+
   /// Cambios de estado disponibles ahora para el ticket. Devuelve la lista o el texto del
   /// error (sin sesión, sin permiso de escritura, sin red…).
   Future<({List<JiraTransition> transitions, String? error})> transitionsFor(
@@ -558,6 +615,7 @@ class JiraController extends ChangeNotifier {
   Future<void> _clearSession() async {
     _session = null;
     await _store.delete(_kSession);
+    await _store.delete(_kAccountId);
   }
 
   Future<void> _run(Future<void> Function() action) async {

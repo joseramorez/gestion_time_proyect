@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'package:gestion_time_proyect/domain/entities/day_key.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
+import 'package:gestion_time_proyect/domain/entities/worklog_entry.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_entities.dart';
 import 'package:gestion_time_proyect/domain/errors/jira_exceptions.dart';
 import 'package:gestion_time_proyect/data/models/jira_timestamp.dart';
@@ -39,7 +41,7 @@ class JiraApi {
           {
             'jql': jql,
             'fields':
-                'summary,description,issuetype,parent,status,timetracking',
+                'summary,description,issuetype,parent,status,timetracking,assignee',
             'maxResults': '100',
             'nextPageToken': ?pageToken,
           },
@@ -244,7 +246,14 @@ class JiraApi {
       issueType: type?.name,
       issueTypeIconUrl: type?.iconUrl,
       issueTypeLevel: type?.level,
+      assigneeId: _accountIdOf(fields['assignee']),
     );
+  }
+
+  static String? _accountIdOf(Object? user) {
+    if (user is! Map) return null;
+    final id = user['accountId'];
+    return id is String && id.isNotEmpty ? id : null;
   }
 
   /// `fields.issuetype` → nombre, URL del icono y nivel de jerarquía (−1 subtarea,
@@ -411,6 +420,185 @@ class JiraApi {
       );
     }
     return result;
+  }
+
+  /// `accountId` del usuario dueño del token, sacado del `assignee` de un ticket que
+  /// tenga asignado (`assignee = currentUser()` garantiza que es él). No se usa `/myself`:
+  /// pide otro permiso (`read:jira-user`) y un 401 por falta de permiso se confundiría con
+  /// una sesión caducada. `null` si no tiene ningún ticket asignado.
+  Future<String?> myAccountId({
+    required String accessToken,
+    required JiraSite site,
+  }) async {
+    final res = await _http.get(
+      Uri.https(
+        'api.atlassian.com',
+        '/ex/jira/${site.id}/rest/api/3/search/jql',
+        {
+          'jql': 'assignee = currentUser() ORDER BY updated DESC',
+          'fields': 'assignee',
+          'maxResults': '1',
+        },
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Accept': 'application/json',
+      },
+    );
+    if (res.statusCode == 401) throw const JiraUnauthorized();
+    if (res.statusCode != 200) {
+      throw JiraApiException(
+        'Jira respondió ${res.statusCode}: ${_errorDetail(res.body)}',
+        statusCode: res.statusCode,
+      );
+    }
+    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    for (final raw in (json['issues'] as List? ?? const [])) {
+      final fields = (raw as Map<String, dynamic>)['fields'];
+      final id = _accountIdOf(fields is Map ? fields['assignee'] : null);
+      if (id != null) return id;
+    }
+    return null;
+  }
+
+  /// Registros de trabajo de `accountId` entre `from` y `to` (fechas locales; `to` no
+  /// incluido). Se buscan los tickets con registros suyos en esas fechas (con un día de
+  /// holgura a cada lado, porque Jira evalúa las fechas en la zona del perfil) y de cada
+  /// uno se leen sus worklogs, de 4 en 4. Quien llama recorta por día (`SummarizeWeek`).
+  /// Un ticket cuyos worklogs no se pueden leer (403/404) se omite sin tirar el resto.
+  Future<List<WorklogEntry>> worklogsOf({
+    required String accessToken,
+    required JiraSite site,
+    required String accountId,
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final before = from.subtract(const Duration(days: 1));
+    final jql =
+        'worklogAuthor = currentUser() AND worklogDate >= "${dayKey(before)}" '
+        'AND worklogDate <= "${dayKey(to)}"';
+    final issues = <({String key, String summary})>[];
+    String? pageToken;
+    for (var page = 0; page < 20; page++) {
+      final res = await _http.get(
+        Uri.https(
+          'api.atlassian.com',
+          '/ex/jira/${site.id}/rest/api/3/search/jql',
+          {
+            'jql': jql,
+            'fields': 'summary',
+            'maxResults': '100',
+            'nextPageToken': ?pageToken,
+          },
+        ),
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'Accept': 'application/json',
+        },
+      );
+      if (res.statusCode == 401) throw const JiraUnauthorized();
+      if (res.statusCode != 200) {
+        throw JiraApiException(
+          'Jira respondió ${res.statusCode}: ${_errorDetail(res.body)}',
+          statusCode: res.statusCode,
+        );
+      }
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      for (final raw in (json['issues'] as List? ?? const [])) {
+        final issue = raw as Map<String, dynamic>;
+        final fields = issue['fields'];
+        issues.add((
+          key: issue['key'] as String,
+          summary: (fields is Map ? fields['summary'] as String? : null) ?? '',
+        ));
+      }
+      pageToken = json['nextPageToken'] as String?;
+      if (pageToken == null || json['isLast'] == true) break;
+    }
+
+    final after = before.millisecondsSinceEpoch;
+    final until = to.add(const Duration(days: 1)).millisecondsSinceEpoch;
+    final entries = <WorklogEntry>[];
+    for (var i = 0; i < issues.length; i += 4) {
+      final chunk = issues.sublist(i, i + 4 > issues.length ? issues.length : i + 4);
+      final results = await Future.wait([
+        for (final issue in chunk)
+          _worklogsOfIssue(
+            accessToken: accessToken,
+            site: site,
+            key: issue.key,
+            summary: issue.summary,
+            accountId: accountId,
+            startedAfterMs: after,
+            startedBeforeMs: until,
+          ),
+      ]);
+      for (final r in results) {
+        entries.addAll(r);
+      }
+    }
+    return entries;
+  }
+
+  Future<List<WorklogEntry>> _worklogsOfIssue({
+    required String accessToken,
+    required JiraSite site,
+    required String key,
+    required String summary,
+    required String accountId,
+    required int startedAfterMs,
+    required int startedBeforeMs,
+  }) async {
+    final out = <WorklogEntry>[];
+    var startAt = 0;
+    for (var page = 0; page < 20; page++) {
+      final res = await _http.get(
+        Uri.https(
+          'api.atlassian.com',
+          '/ex/jira/${site.id}/rest/api/3/issue/$key/worklog',
+          {
+            'startedAfter': '$startedAfterMs',
+            'startedBefore': '$startedBeforeMs',
+            'startAt': '$startAt',
+            'maxResults': '1000',
+          },
+        ),
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'Accept': 'application/json',
+        },
+      );
+      if (res.statusCode == 401) throw const JiraUnauthorized();
+      if (res.statusCode == 403 || res.statusCode == 404) return out;
+      if (res.statusCode != 200) {
+        throw JiraApiException(
+          'Jira respondió ${res.statusCode}: ${_errorDetail(res.body)}',
+          statusCode: res.statusCode,
+        );
+      }
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final list = (json['worklogs'] as List? ?? const []);
+      for (final raw in list) {
+        final w = raw as Map<String, dynamic>;
+        if (_accountIdOf(w['author']) != accountId) continue;
+        final started = w['started'];
+        final seconds = (w['timeSpentSeconds'] as num?)?.toInt();
+        // `2026-12-14T09:00:00.000-0600` → el día es la fecha tal cual la da Jira.
+        if (started is! String || started.length < 10 || seconds == null) continue;
+        out.add(
+          WorklogEntry(
+            issueKey: key,
+            issueSummary: summary,
+            day: started.substring(0, 10),
+            seconds: seconds,
+          ),
+        );
+      }
+      startAt += list.length;
+      final total = (json['total'] as num?)?.toInt() ?? startAt;
+      if (list.isEmpty || startAt >= total) break;
+    }
+    return out;
   }
 
   static String _errorDetail(String body) {

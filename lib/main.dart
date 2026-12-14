@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:gestion_time_proyect/config/env/app_env.dart';
 import 'package:gestion_time_proyect/config/router/app_router.dart';
@@ -16,6 +18,7 @@ import 'package:gestion_time_proyect/presentation/screens/home_page.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/jira_auto_sync.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
+import 'package:gestion_time_proyect/presentation/viewModels/weekly_controller.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -53,6 +56,18 @@ Future<void> main() async {
   // Iconos de tipo ya descargados antes: salen del disco, sin red.
   await jira.loadTypeIcons(controller.projects, network: false);
 
+  // Acumulado de la semana: lo registrado en Jira (lunes a domingo).
+  final weekly = WeeklyController(
+    fetch: jira.myWorklogs,
+    canFetch: () => jira.signedIn,
+  );
+  var wasSignedIn = jira.signedIn;
+  jira.addListener(() {
+    if (jira.signedIn == wasSignedIn) return;
+    wasSignedIn = jira.signedIn;
+    weekly.sessionChanged();
+  });
+
   daily = DailyController(
     controller,
     workLog,
@@ -61,6 +76,7 @@ Future<void> main() async {
     utcOffset: AppEnv.workUtcOffset,
     canPost: () => jira.signedIn && jira.canWrite,
     post: jira.postWorklog,
+    onUploaded: weekly.refreshSoon,
   );
   await daily.load();
 
@@ -68,8 +84,12 @@ Future<void> main() async {
   JiraAutoSync(
     interval: AppEnv.jiraAutoSyncInterval,
     canSync: () => controller.autoSyncJira && jira.signedIn && !jira.busy,
-    sync: () => jira.sync(controller),
+    sync: () async {
+      await jira.sync(controller);
+      await weekly.refresh();
+    },
   ).start();
+  unawaited(weekly.refresh()); // al arrancar (sin sesión no hace nada)
 
   await windowManager.ensureInitialized();
   // La ventana arranca ocupando un cuarto de la pantalla (ver `WindowLimits.startFor`),
@@ -98,6 +118,7 @@ Future<void> main() async {
       controller: controller,
       jira: jira,
       daily: daily,
+      weekly: weekly,
       window: ManagedWindowService(),
       startup: OsStartupService(),
     ),
@@ -111,6 +132,7 @@ class GestionTimeApp extends StatelessWidget {
     required this.jira,
     required this.daily,
     required this.window,
+    this.weekly,
     this.startup,
   });
 
@@ -118,6 +140,7 @@ class GestionTimeApp extends StatelessWidget {
   final JiraController jira;
   final DailyController daily;
   final WindowService window;
+  final WeeklyController? weekly;
   final StartupService? startup;
 
   @override
@@ -128,6 +151,7 @@ class GestionTimeApp extends StatelessWidget {
         jira: jira,
         daily: daily,
         window: window,
+        weekly: weekly,
         startup: startup,
         autoSyncInterval: AppEnv.jiraAutoSyncInterval,
       ),

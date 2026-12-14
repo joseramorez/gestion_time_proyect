@@ -30,6 +30,21 @@ String previousWorkday(String key) {
   return dayKey(d);
 }
 
+/// Lunes de la semana (lunes a domingo) a la que pertenece el día `key`.
+String mondayOf(String key) {
+  final d = dayStartOf(key);
+  return dayKey(DateTime(d.year, d.month, d.day - (d.weekday - DateTime.monday)));
+}
+
+/// Los 7 días de la semana que empieza el lunes `mondayKey`, de lunes a domingo. Se arma
+/// con `DateTime(y, m, d + i)` para que los cambios de hora no desplacen el día.
+List<String> weekDays(String mondayKey) {
+  final d = dayStartOf(mondayKey);
+  return [
+    for (var i = 0; i < 7; i++) dayKey(DateTime(d.year, d.month, d.day + i)),
+  ];
+}
+
 /// Medianoche local con que empieza el día siguiente a `key` (maneja los días de 23 y
 /// 25 horas por el cambio de hora, porque `DateTime` normaliza el día).
 DateTime nextDayStartOf(String key) {

@@ -23,6 +23,8 @@ import 'package:gestion_time_proyect/presentation/screens/dialogs/start_in_progr
 import 'package:gestion_time_proyect/domain/usecases/in_progress_rules.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/project_form_dialog.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/project_info_dialog.dart';
+import 'package:gestion_time_proyect/presentation/screens/dialogs/week_dialog.dart';
+import 'package:gestion_time_proyect/presentation/viewModels/weekly_controller.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -31,6 +33,7 @@ class HomePage extends StatelessWidget {
     required this.jira,
     required this.daily,
     required this.window,
+    this.weekly,
     this.startup,
     this.autoSyncInterval = const Duration(hours: 2),
   });
@@ -39,6 +42,9 @@ class HomePage extends StatelessWidget {
   final JiraController jira;
   final DailyController daily;
   final WindowService window;
+
+  /// Acumulado de la semana (de Jira). Si es null (p. ej. en pruebas) no se muestra.
+  final WeeklyController? weekly;
 
   /// Arranque con el equipo. Si es null (p. ej. en pruebas) la opción no se muestra.
   final StartupService? startup;
@@ -200,7 +206,7 @@ class HomePage extends StatelessWidget {
 
   Widget _buildBody() {
     return ListenableBuilder(
-      listenable: Listenable.merge([controller, daily]),
+      listenable: Listenable.merge([controller, daily, ?weekly]),
       builder: (context, _) {
         // Vista simple: no hay nada más que el ticket en curso.
         if (controller.compactMode) {
@@ -281,6 +287,10 @@ class HomePage extends StatelessWidget {
               DayProgressBar(
                 daily: daily,
                 onCut: () => showDayCutDialog(context, daily, jira, controller),
+                week: weekly,
+                onWeek: weekly == null
+                    ? null
+                    : () => showWeekDialog(context, weekly!, daily),
               ),
               if (controller.projects.isNotEmpty)
                 ListFilterBar(controller: controller, jira: jira),

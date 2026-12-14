@@ -89,6 +89,15 @@ Ninguna pantalla usa `Icons.*` directamente.
 | `AppDialogBody` | `layout/` | contenido de un diálogo | ancho de `DialogLimits` y scroll vertical |
 | `showFittedDialog` | `dialogs/` | `showDialog` que agranda la ventana | mide el alto natural del diálogo y agranda la ventana si no cabe; la restaura al cerrar |
 
+## Acumulado de la semana (barra del día y diálogo)
+
+`DayProgressBar` muestra, si hay sesión de Jira, una línea de **una sola vez** «Semana 23 h 10 m»
+(`caption`, recortada con «…» si no cabe; va antes del aviso de tiempo de días anteriores) que abre
+`showWeekDialog`. El diálogo usa solo el kit (`AppDialogBody`, `AppPanel`, `AppSectionLabel`,
+`showFittedDialog`): filas lun–dom con barra proporcional al mayor día (hoy resaltado), sección «Por
+ticket» y botones Actualizar/Cerrar. Una prueba comprueba que la pantalla principal no se desborda
+en la ventana mínima (360×242) con la línea visible.
+
 ## Reglas de uso
 
 - **Un campo de texto, un botón de icono o una etiqueta nuevos** se hacen con el componente

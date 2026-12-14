@@ -68,6 +68,11 @@ eliminaron a propósito; no las vuelvas a agregar.
   **`.env`** (se compilan dentro de la app y el diálogo ya no los pide) o, si no hay `.env`,
   se escriben en el diálogo y se guardan en el **almacén seguro** del sistema. Ver
   [docs/jira.md](docs/jira.md).
+- **Acumulado de la semana:** bajo la barra del día aparece **«Semana 23 h 10 m»**: lo que
+  **tienes registrado en Jira de lunes a domingo** (se lee de Jira, así que cuenta también lo que
+  cargaste desde otro sitio). Tócalo para ver el detalle **por día** y **por ticket**. Se
+  actualiza al arrancar, tras cada sincronización y unos segundos después de subir tiempo; no
+  aparece sin sesión de Jira. Solo es el acumulado (no hay meta semanal).
 - **Progreso del día y corte del día (opcional):** bajo la barra superior se ve **lo que marcan
   ahora los cronómetros de todos los tickets frente a la meta** ("Hoy 5 h 40 m / 8 h"). Si
   limpias un ticket o subes su tiempo con reinicio, deja de contar. Lo **subido a Jira hoy** se
@@ -168,7 +173,7 @@ lib/
 │   ├── entities/             Project, JiraIssue, JiraSession…
 │   ├── errors/               excepciones de Jira
 │   ├── repositories/         contratos (ProjectsRepository)
-│   └── usecases/             iniciar, pausar, limpiar, corte a Jira, meta y horas y minutos…
+│   └── usecases/             iniciar, pausar, limpiar, corte a Jira, meta, semana y horas y minutos…
 ├── data/
 │   ├── datasources/          SQLite, API y OAuth de Jira, almacén seguro
 │   ├── models/               conversión entidad ⇄ SQLite/JSON

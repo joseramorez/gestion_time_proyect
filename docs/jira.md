@@ -325,6 +325,34 @@ historial de la versión anterior (la base pasa a v7, luego a v8, que añade `ti
 conservan. **Sin verificar contra Jira real:** el envío de worklogs se probó con Atlassian
 simulado.
 
+## Acumulado de la semana
+
+Bajo la barra del día aparece **«Semana X h Y m»**: el total que tienes **registrado en Jira de
+lunes a domingo** de la semana en curso. Se lee de Jira (no de la base local), así que incluye
+lo cargado desde cualquier sitio y de tickets que ya no estén en la app. Solo es el
+acumulado: no hay meta ni mínimo semanal. No aparece sin sesión de Jira. Al tocarlo se abre el
+detalle: una fila por día (lun–dom, el de hoy resaltado), la lista **por ticket** (de más a menos
+tiempo), la hora de la última lectura y lo que aún marcan los cronómetros sin subir (no se suma
+hasta que lo subas). **Actualizar** vuelve a leer.
+
+**Cómo se calcula** (solo con el permiso `read:jira-work` que ya tiene la sesión):
+
+1. Tu `accountId` se guarda en el almacén seguro (`jira_account_id`; se aprende al sincronizar
+   —el `assignee` de tus tickets— y se borra al cerrar sesión). Si falta, se consulta un ticket
+   asignado a ti. No se usa `/myself` porque pide otro permiso. Sin tickets asignados ni id
+   guardado: «No se pudo identificar tu cuenta».
+2. `search/jql`: `worklogAuthor = currentUser() AND worklogDate >= "<lunes−1>" AND worklogDate <= "<domingo+1>"`
+   (fechas explícitas —`startOfWeek()` depende del idioma de Jira—; el día de holgura lo recorta el paso 4).
+3. De cada ticket, `GET /issue/{key}/worklog?startedAfter=…&startedBefore=…` (4 a la vez) y se
+   descartan los registros de otras personas. Un ticket que no se puede leer (403/404) se omite.
+4. El **día** de cada registro son los 10 primeros caracteres de `started`: el día en la zona de tu
+   perfil de Jira, el mismo que ves en Jira. Solo se suman lunes a domingo.
+
+**Cuándo se actualiza:** al arrancar, tras cada sincronización automática, al iniciar o cerrar
+sesión y **5 s después de subir tiempo** (el índice de búsqueda de Jira tarda un poco en ver un
+registro nuevo; si el total no cambió, **Actualizar**). Si falla la lectura se conserva lo último
+bien leído y se avisa. **Sin verificar contra Jira real:** se probó con Atlassian simulado.
+
 ## Sesión y seguridad
 
 - **Dónde se guarda:** Client Secret y tokens van al almacén seguro del sistema operativo

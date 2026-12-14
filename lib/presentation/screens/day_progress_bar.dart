@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gestion_time_proyect/config/theme/theme.dart';
 import 'package:gestion_time_proyect/core/utils/duration_format.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/daily_controller.dart';
+import 'package:gestion_time_proyect/presentation/viewModels/weekly_controller.dart';
 import 'package:gestion_time_proyect/widgets/widgets.dart';
 
 /// Franja bajo la barra superior con el progreso del día frente a la meta:
@@ -10,9 +11,20 @@ import 'package:gestion_time_proyect/widgets/widgets.dart';
 /// verde, "subido hoy 2 h" (lo ya enviado a Jira hoy). La barra tiene dos tramos: los
 /// tickets y lo subido. A la derecha, el botón del corte del día.
 class DayProgressBar extends StatelessWidget {
-  const DayProgressBar({super.key, required this.daily, required this.onCut});
+  const DayProgressBar({
+    super.key,
+    required this.daily,
+    required this.onCut,
+    this.week,
+    this.onWeek,
+  });
 
   final DailyController daily;
+
+  /// Acumulado de la semana (de Jira). Si se da y hay sesión, aparece una línea
+  /// «Semana X h» bajo la barra; al pulsarla se llama a `onWeek` (el detalle).
+  final WeeklyController? week;
+  final VoidCallback? onWeek;
 
   /// Abre el corte del día (lo decide el usuario, no se abre solo).
   final VoidCallback onCut;
@@ -21,6 +33,19 @@ class DayProgressBar extends StatelessWidget {
       'Suma de lo que marcan ahora todos los tickets frente a la meta '
       'diaria. En verde, lo subido a Jira hoy.';
   static const cutTooltip = 'Corte del día: subir el tiempo a Jira';
+  static const weekTooltip =
+      'Lo registrado en Jira por ti de lunes a domingo. Toca para ver el detalle.';
+
+  /// Texto de la línea de la semana según lo que se sabe de ella.
+  static String weekText(WeeklyController w) {
+    final s = w.summary;
+    if (s != null) {
+      return 'Semana ${formatHoursMinutes(s.total)}${w.loading ? ' · actualizando…' : ''}';
+    }
+    if (w.loading) return 'Semana · leyendo Jira…';
+    if (w.error != null) return 'Semana: no se pudo leer Jira · ver detalle';
+    return 'Semana —';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +133,27 @@ class DayProgressBar extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (week != null && week!.enabled)
+                    InkWell(
+                      onTap: onWeek,
+                      child: Tooltip(
+                        message: weekTooltip,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            weekText(week!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppFontSize.caption,
+                              color: week!.error != null && week!.summary == null
+                                  ? scheme.error
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (carried > 0)
                     InkWell(
                       onTap: onCut,

@@ -45,6 +45,7 @@ class DailyController extends ChangeNotifier {
     this._canPost = _never,
     this._clock = DateTime.now,
     this._rolloverCheck = const Duration(seconds: 30),
+    this._onUploaded,
   });
 
   static bool _never() => false;
@@ -59,6 +60,10 @@ class DailyController extends ChangeNotifier {
   final bool Function() _canPost;
   final DateTime Function() _clock;
   final Duration _rolloverCheck;
+
+  /// Se llama cada vez que un tiempo se sube a Jira (corte del día o corte por ticket): el
+  /// acumulado semanal lo usa para releerse.
+  final void Function()? _onUploaded;
 
   /// Meta diaria de horas (día completo).
   final Duration goal;
@@ -301,6 +306,7 @@ class DailyController extends ChangeNotifier {
     } catch (e) {
       debugPrint('No se pudo guardar lo subido el $day: $e');
     }
+    _onUploaded?.call();
   }
 
   Future<void> _checkRollover() async {

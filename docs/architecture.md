@@ -19,20 +19,21 @@ lib/
 │   └── services/window_service.dart ventana nativa (interfaz + implementación con window_manager) y
 │                                    compactWindowHeight (el cálculo del alto de la vista simple)
 ├── domain/                          reglas de negocio: Dart puro, no depende de nada
-│   ├── entities/                    Project, dayKey, JiraLive, JiraIssue, JiraSession…
+│   ├── entities/                    Project, dayKey (mondayOf, weekDays), JiraLive, JiraIssue, JiraSession,
+│   │                                WorklogEntry, WeekSummary…
 │   ├── errors/jira_exceptions.dart  JiraAuthException, JiraUnauthorized, JiraApiException
 │   ├── repositories/                contratos (interfaces): ProjectsRepository, WorkLogRepository
 │   └── usecases/                    StartProject, PauseProject, ClearProject, ApplyJiraCut,
 │                                    PrepareWorklog, FindStaleJiraKeys, EvaluateGoal,
-│                                    SplitMinutes
+│                                    SplitMinutes, SummarizeWeek
 ├── data/                            cómo se guardan y se piden los datos
 │   ├── datasources/                 AppDatabase (SQLite), JiraApi, JiraOAuth, SecretStore, IconCache
 │   ├── models/                      conversión entidad ⇄ SQLite/JSON (ProjectModel, JiraSessionModel…)
 │   └── repository/                  ProjectsRepositoryImpl, WorkLogRepositoryImpl
 ├── presentation/
-│   ├── viewModels/                  ProjectsController, JiraController, DailyController (ChangeNotifier)
+│   ├── viewModels/                  ProjectsController, JiraController, DailyController, WeeklyController (ChangeNotifier)
 │   └── screens/                     HomePage, CompactView, DayProgressBar y dialogs/
-│                                    (formulario, detalle, Jira, corte por ticket, corte del día)
+│                                    (formulario, detalle, Jira, corte por ticket, corte del día, semana)
 └── widgets/                         UI kit reutilizable (ver ui-kit.md)
     ├── buttons/  inputs/  chips/  layout/  dialogs/
     └── widgets.dart                 barril: un solo import para todo el kit
