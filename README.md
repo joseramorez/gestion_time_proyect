@@ -50,6 +50,8 @@ eliminaron a propósito; no las vuelvas a agregar.
   sesión de Jira iniciada y la app abierta, trae tus tickets **cada 2 horas** (la leyenda del
   ajuste muestra el intervalo). Se cambia con `JIRA_AUTO_SYNC_HOURS` en `.env` (horas, acepta
   decimales; mínimo 5 min) y se aplica al compilar.
+- **Iniciar con el equipo** (interruptor en **Ventana**): la app se abre sola al iniciar sesión. Actívalo desde la versión instalada, no desde `flutter run`. Más detalle en `docs/instalador.md`.
+- **Versión:** al final del diálogo **Ventana** aparece «Versión x.y.z».
 - **Confirmar al cerrar** (interruptor en **Ventana**, activo por defecto): al cerrar la app
   pregunta antes. Si hay tickets en curso ofrece **Pausar y cerrar**, **Subir a Jira y cerrar**
   (pausa, sube las horas y minutos con reinicio y solo cierra si Jira lo aceptó; si falla, avisa
@@ -163,7 +165,7 @@ El código está en capas dentro de `lib/` (detalle y reglas en
 lib/
 ├── main.dart                 arranque: arma las dependencias
 ├── config/
-│   ├── env/                  meta diaria (DAILY_HOURS)
+│   ├── env/                  meta diaria (DAILY_HOURS) y versión de la app
 │   ├── router/               rutas de la app
 │   └── theme/                tema, colores, tokens, límites e iconos
 ├── core/

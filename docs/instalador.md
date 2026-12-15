@@ -57,7 +57,9 @@ wix --version
 
 Salida: `dist\my-jira-work-time-<version>.msi` (+ `.wixpdb`, solo depuración, se puede borrar).
 La versión sale de `pubspec.yaml` sin el `+build` (`1.0.0+1` → `1.0.0`): súbela antes de
-cada entrega.
+cada entrega, **y cambia también** `appVersion` en `lib/config/env/app_version.dart` (es la que
+se muestra en el diálogo **Ventana**); `flutter test test/config/app_version_test.dart` falla si
+no coinciden.
 
 ### Qué hace el MSI (`tool/installer/Package.wxs`)
 

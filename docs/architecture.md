@@ -12,6 +12,7 @@ lib/
 ├── main.dart                        arranque: arma las dependencias y abre la app
 ├── config/
 │   ├── env/app_env.dart             meta diaria de horas (DAILY_HOURS, en compilación)
+│   ├── env/app_version.dart         versión mostrada en «Ventana» (debe igualar pubspec.yaml)
 │   ├── router/app_router.dart       rutas de la app (AppRoutes + AppRouter)
 │   └── theme/                       tema, colores, tokens, límites e iconos (ver ui-kit.md)
 ├── core/

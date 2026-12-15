@@ -33,6 +33,7 @@ CROP = {
     "07_cerrar": 960,
     "08_vista_simple": 300,
     "09_filtros": 1140,
+    "10_semana": 1160,
 }
 
 
@@ -161,8 +162,10 @@ row("01_principal", [
     ("Limpiar: ", "deja el tiempo en cero."),
     ("Nube: ", "corta y envía el tiempo a Jira."),
     ("Info: ", "detalle del ticket."),
+    ("Icono antes del nombre: ", "tipo de ticket en Jira (error, historia, tarea, épica…)."),
     ("Chip de estado: ", "púlsalo para cambiar el estado del ticket en Jira."),
     ("Hoy 2 h 57 m / 8 h: ", "tu avance del día frente a la meta."),
+    ("Semana 15 h: ", "lo que has registrado en Jira esta semana; púlsalo para ver el detalle (paso 5)."),
     ("Barra superior: ", "vista simple, Jira, Ventana (engranaje) y + para agregar."),
 ])
 
@@ -201,13 +204,25 @@ pair("03_corte_ticket", "04_corte_dia",
      "Un ticket: nube del ticket", "Todos: nube junto a «Hoy»")
 bullets(doc, [
     ("Un ticket: ", "ajusta horas y minutos y pulsa Enviar a Jira."),
-    ("Varios: ", "en el Corte del día elige el día trabajado y pulsa Subir o Subir todos."),
+    ("Varios: ", "en el Corte del día pulsa Subir o Subir todos."),
+    ("Día trabajado: ", "elige Hoy o el registro anterior (el día de donde viene el tiempo); es el día que verá Jira."),
     ("Reiniciar el cronómetro: ", "déjalo marcado para empezar de cero después de subir."),
+    ("Al subir, el cronómetro se detiene: ", "si el ticket corría, te pregunta si quieres ponerlo en marcha otra vez."),
     ("Ojo: ", "un ticket con tiempo de un día anterior no se puede iniciar hasta subirlo o limpiarlo."),
 ])
 
 # ---------------------------------------------------------------- 5
-heading("5. Vista simple")
+heading("5. Acumulado de la semana")
+row("10_semana", [
+    ("Semana 15 h: ", "bajo «Hoy», suma lo que tú has registrado en Jira de lunes a domingo, desde cualquier sitio."),
+    ("Detalle: ", "púlsalo para ver cada día, el total por ticket y cuándo se actualizó."),
+    ("Se actualiza solo: ", "al abrir la app, tras cada sincronización y poco después de subir tiempo."),
+    ("Actualizar: ", "vuelve a leer Jira al momento."),
+    ("Requiere sesión de Jira; ", "sin ella la línea no aparece."),
+], img_left=False)
+
+# ---------------------------------------------------------------- 6
+heading("6. Vista simple")
 row("08_vista_simple", [
     "Con un ticket en curso, pulsa el pin de la barra superior.",
     "Queda una ventana pequeña con el nombre, el tiempo y la transparencia.",
@@ -215,12 +230,14 @@ row("08_vista_simple", [
 ], img_w=6.5)
 
 # ---------------------------------------------------------------- 6
-heading("6. Ventana y cierre")
+heading("7. Ventana y cierre")
 pair("06_ventana", "07_cerrar",
-     "Engranaje: transparencia, siempre encima y confirmar al cerrar",
+     "Engranaje: transparencia, siempre encima, inicio con el equipo y confirmar al cerrar",
      "Al cerrar con un ticket corriendo")
 bullets(doc, [
     ("Sincronizar Jira automáticamente: ", "trae tus tickets cada 2 horas con la app abierta."),
+    ("Iniciar con el equipo: ", "abre la app al iniciar sesión; actívalo desde la versión instalada."),
+    ("Versión: ", "aparece al final del diálogo Ventana."),
     ("Confirmar al cerrar: ", "pregunta antes de salir (se puede apagar en Ventana)."),
     ("Pausar y cerrar: ", "detiene el ticket y sale."),
     ("Subir a Jira y cerrar: ", "pausa, sube el tiempo y sale; si Jira falla, no cierra."),

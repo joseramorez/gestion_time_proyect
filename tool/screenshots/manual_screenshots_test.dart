@@ -12,17 +12,20 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_time_proyect/config/theme/theme.dart';
+import 'package:gestion_time_proyect/core/services/startup_service.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_api.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_oauth.dart';
 import 'package:gestion_time_proyect/data/datasources/secret_store.dart';
 import 'package:gestion_time_proyect/data/models/jira_session_model.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_entities.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
+import 'package:gestion_time_proyect/domain/entities/worklog_entry.dart';
 import 'package:gestion_time_proyect/presentation/screens/day_progress_bar.dart';
 import 'package:gestion_time_proyect/presentation/screens/home_page.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/daily_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
+import 'package:gestion_time_proyect/presentation/viewModels/weekly_controller.dart';
 
 import '../../test/support/fakes.dart';
 
@@ -58,6 +61,15 @@ ThemeData _themeWithRoboto() {
   );
 }
 
+/// Interruptor de «Iniciar con el equipo» sin tocar el registro del sistema.
+class _FakeStartup implements StartupService {
+  bool on = false;
+  @override
+  Future<bool> isEnabled() async => on;
+  @override
+  Future<void> setEnabled(bool value) async => on = value;
+}
+
 void main() {
   final shotKey = GlobalKey();
   late FakeProjectsRepository repo;
@@ -66,6 +78,7 @@ void main() {
   late DailyController daily;
   late JiraController jira;
   late FakeWindowService window;
+  late WeeklyController weekly;
 
   Future<void> shot(WidgetTester tester, String name) async {
     await tester.pump(const Duration(milliseconds: 400));
@@ -94,6 +107,8 @@ void main() {
             jira: jira,
             daily: daily,
             window: window,
+            weekly: weekly,
+            startup: _FakeStartup(),
           ),
         ),
       ),
@@ -137,6 +152,8 @@ void main() {
       jiraKey: 'ABC-101',
       jiraStatus: 'En curso',
       jiraStatusCategory: 'indeterminate',
+      jiraIssueType: 'Error',
+      jiraIssueTypeLevel: 0,
       startedAtMs: base.subtract(const Duration(minutes: 47, seconds: 12)).millisecondsSinceEpoch,
       accumulatedMs: ms(const Duration(minutes: 35)),
       timeSinceMs: base.subtract(const Duration(hours: 2)).millisecondsSinceEpoch,
@@ -146,6 +163,8 @@ void main() {
       jiraKey: 'ABC-102',
       jiraStatus: 'Por hacer',
       jiraStatusCategory: 'new',
+      jiraIssueType: 'Historia',
+      jiraIssueTypeLevel: 0,
       accumulatedMs: ms(const Duration(hours: 1, minutes: 5, seconds: 30)),
       timeSinceMs: base.subtract(const Duration(hours: 3)).millisecondsSinceEpoch,
     ));
@@ -190,6 +209,37 @@ void main() {
     );
     await daily.load();
 
+    // Semana de ejemplo: lo «registrado en Jira» de lunes a hoy (sin red).
+    final today = DateTime(base.year, base.month, base.day);
+    String key(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final sample = <(int, String, String, int)>[
+      (0, 'ABC-101', 'Revisar módulo de pagos', 4 * 3600),
+      (0, 'ABC-102', 'Corregir login', 3 * 3600 + 1800),
+      (1, 'ABC-101', 'Revisar módulo de pagos', 5 * 3600),
+      (1, 'ABC-103', 'Actualizar documentación', 2 * 3600 + 1800),
+      (2, 'ABC-102', 'Corregir login', 6 * 3600),
+      (3, 'ABC-101', 'Revisar módulo de pagos', 2 * 3600),
+    ];
+    weekly = WeeklyController(
+      fetch: (from, to) async => (
+        entries: [
+          for (final e in sample)
+            if (!monday.add(Duration(days: e.$1)).isAfter(today))
+              WorklogEntry(
+                issueKey: e.$2,
+                issueSummary: e.$3,
+                day: key(monday.add(Duration(days: e.$1))),
+                seconds: e.$4,
+              ),
+        ],
+        error: null,
+      ),
+    );
+    await weekly.refresh();
+
     const full = Size(520, 600);
 
     // 1. Pantalla principal
@@ -231,6 +281,13 @@ void main() {
     await tester.tap(find.text('Cerrar').last);
     await tester.pumpAndSettle();
 
+    // 10. Detalle de la semana
+    await tester.tap(find.byTooltip(DayProgressBar.weekTooltip));
+    await tester.pumpAndSettle();
+    await shot(tester, '10_semana');
+    await tester.tap(find.text('Cerrar').last);
+    await tester.pumpAndSettle();
+
     // 9. Filtros de la lista
     await tester.tap(find.byTooltip('Filtros'));
     await tester.pumpAndSettle();
@@ -254,6 +311,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     daily.dispose();
+    weekly.dispose();
     projects.dispose();
   });
 }
