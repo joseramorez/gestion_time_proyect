@@ -21,6 +21,7 @@ abstract final class ProjectModel {
     'jira_type': p.jiraIssueType,
     'jira_type_icon': p.jiraIssueTypeIconUrl,
     'jira_type_level': p.jiraIssueTypeLevel,
+    'jira_parent_key': p.jiraParentKey,
   };
 
   static Project fromMap(Map<String, Object?> m) => Project(
@@ -41,5 +42,6 @@ abstract final class ProjectModel {
     jiraIssueType: m['jira_type'] as String?,
     jiraIssueTypeIconUrl: m['jira_type_icon'] as String?,
     jiraIssueTypeLevel: m['jira_type_level'] as int?,
+    jiraParentKey: m['jira_parent_key'] as String?,
   );
 }

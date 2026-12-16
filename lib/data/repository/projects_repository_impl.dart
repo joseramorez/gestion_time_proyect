@@ -1,4 +1,5 @@
 import 'package:gestion_time_proyect/data/datasources/app_database.dart';
+import 'package:gestion_time_proyect/domain/entities/jira_group.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/domain/repositories/projects_repository.dart';
@@ -27,6 +28,13 @@ class ProjectsRepositoryImpl implements ProjectsRepository {
   @override
   Future<void> setJiraLive(Map<String, JiraLive> byKey) =>
       _db.setJiraLive(byKey);
+
+  @override
+  Future<List<JiraGroup>> groups() => _db.groups();
+
+  @override
+  Future<void> replaceGroups(List<JiraGroup> groups) =>
+      _db.replaceGroups(groups);
 
   @override
   Future<String?> setting(String key) => _db.setting(key);

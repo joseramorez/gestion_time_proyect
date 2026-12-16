@@ -15,6 +15,11 @@ String sortLabel(ProjectSort sort) => switch (sort) {
   ProjectSort.runningFirst => 'En curso primero',
 };
 
+/// Valor del elemento «Agrupar por jerarquía» del menú de orden (los demás son un `ProjectSort`).
+const _groupByHierarchy = 'group-by-hierarchy';
+const _collapseAll = 'collapse-all';
+const _expandAll = 'expand-all';
+
 /// Una sola fila bajo el progreso del día: búsqueda, orden y filtros. Con filtros activos
 /// añade una línea «Mostrando X de Y · Limpiar». Una fila para no quitarle alto a la lista
 /// en la ventana mínima.
@@ -86,12 +91,13 @@ class _ListFilterBarState extends State<ListFilterBar> {
                         child: AppTextField.search(
                           controller: _search,
                           label: 'Buscar…',
-                          onChanged: (v) => _c.setFilter(filter.copyWith(query: v)),
+                          onChanged: (v) =>
+                              _c.setFilter(filter.copyWith(query: v)),
                         ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    PopupMenuButton<ProjectSort>(
+                    PopupMenuButton<Object>(
                       tooltip: 'Ordenar: ${sortLabel(filter.sort)}',
                       padding: EdgeInsets.zero,
                       iconSize: 20,
@@ -103,14 +109,45 @@ class _ListFilterBarState extends State<ListFilterBar> {
                             : scheme.primary,
                       ),
                       initialValue: filter.sort,
-                      onSelected: (s) => _c.setFilter(filter.copyWith(sort: s)),
+                      onSelected: (v) {
+                        if (v is ProjectSort) {
+                          _c.setFilter(filter.copyWith(sort: v));
+                        } else if (v == _collapseAll) {
+                          _c.collapseAll();
+                        } else if (v == _expandAll) {
+                          _c.expandAll();
+                        } else {
+                          _c.setFilter(
+                            filter.copyWith(
+                              groupByHierarchy: !filter.groupByHierarchy,
+                            ),
+                          );
+                        }
+                      },
                       itemBuilder: (_) => [
                         for (final s in ProjectSort.values)
-                          CheckedPopupMenuItem(
+                          CheckedPopupMenuItem<Object>(
                             value: s,
                             checked: s == filter.sort,
                             child: Text(sortLabel(s)),
                           ),
+                        const PopupMenuDivider(),
+                        CheckedPopupMenuItem<Object>(
+                          value: _groupByHierarchy,
+                          checked: filter.groupByHierarchy,
+                          child: const Text('Agrupar por jerarquía'),
+                        ),
+                        // Solo con árbol y con alguna rama que plegar.
+                        if (filter.groupByHierarchy && _c.hasBranches) ...[
+                          const PopupMenuItem<Object>(
+                            value: _collapseAll,
+                            child: Text('Plegar todo'),
+                          ),
+                          const PopupMenuItem<Object>(
+                            value: _expandAll,
+                            child: Text('Desplegar todo'),
+                          ),
+                        ],
                       ],
                     ),
                     Badge(
@@ -150,7 +187,9 @@ class _ListFilterBarState extends State<ListFilterBar> {
                         // finalizados ocultos, «Mostrar finalizados» los trae.
                         onTap: filter.isActive
                             ? _c.clearFilter
-                            : () => _c.setFilter(filter.copyWith(hideDone: false)),
+                            : () => _c.setFilter(
+                                filter.copyWith(hideDone: false),
+                              ),
                         child: Text(
                           filter.isActive ? 'Limpiar' : 'Mostrar finalizados',
                           style: TextStyle(

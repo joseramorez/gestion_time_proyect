@@ -54,7 +54,11 @@ Future<void> main() async {
   );
   await jira.load();
   // Iconos de tipo ya descargados antes: salen del disco, sin red.
-  await jira.loadTypeIcons(controller.projects, network: false);
+  await jira.loadTypeIcons(
+    controller.projects,
+    groups: controller.groups,
+    network: false,
+  );
 
   // Acumulado de la semana: lo registrado en Jira (lunes a domingo).
   final weekly = WeeklyController(

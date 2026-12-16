@@ -20,6 +20,7 @@ class ProjectFilter {
     this.onlyCarried = false,
     this.hideDone = true,
     this.sort = ProjectSort.original,
+    this.groupByHierarchy = true,
   });
 
   /// Nombre con el que se agrupan las entradas sin estado de Jira (manuales o aún sin
@@ -54,6 +55,10 @@ class ProjectFilter {
   final bool hideDone;
   final ProjectSort sort;
 
+  /// Dibuja la lista como árbol (épica → historia → tarea → subtarea, plegable) en vez de
+  /// plana. Viene activado; es una forma de ver, no un filtro: no cuenta en `activeCount`.
+  final bool groupByHierarchy;
+
   /// Cuántos filtros hay activos, es decir, cuánto se aparta de lo normal (el orden no
   /// cuenta; ocultar finalizados tampoco, porque viene activado: cuenta mostrarlos).
   int get activeCount =>
@@ -69,7 +74,8 @@ class ProjectFilter {
   bool get isActive => activeCount > 0;
 
   /// Igual pero sin búsqueda ni filtros, conservando el orden elegido.
-  ProjectFilter get cleared => ProjectFilter(sort: sort);
+  ProjectFilter get cleared =>
+      ProjectFilter(sort: sort, groupByHierarchy: groupByHierarchy);
 
   ProjectFilter copyWith({
     String? query,
@@ -81,6 +87,7 @@ class ProjectFilter {
     bool? onlyCarried,
     bool? hideDone,
     ProjectSort? sort,
+    bool? groupByHierarchy,
   }) => ProjectFilter(
     query: query ?? this.query,
     statuses: statuses ?? this.statuses,
@@ -91,5 +98,6 @@ class ProjectFilter {
     onlyCarried: onlyCarried ?? this.onlyCarried,
     hideDone: hideDone ?? this.hideDone,
     sort: sort ?? this.sort,
+    groupByHierarchy: groupByHierarchy ?? this.groupByHierarchy,
   );
 }

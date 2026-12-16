@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:gestion_time_proyect/domain/entities/jira_group.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/data/models/project_model.dart';
@@ -29,7 +30,7 @@ class AppDatabase {
     final db = await factory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 9,
+        version: 10,
         // Sin esto SQLite ignora las claves foráneas y `ON DELETE CASCADE` no actúa.
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
@@ -51,7 +52,8 @@ class AppDatabase {
               jira_spent_s INTEGER,
               jira_type TEXT,
               jira_type_icon TEXT,
-              jira_type_level INTEGER
+              jira_type_level INTEGER,
+              jira_parent_key TEXT
             )
           ''');
           await db.execute(
@@ -59,6 +61,7 @@ class AppDatabase {
           );
           await _createJiraIndex(db);
           await _createDaySent(db);
+          await _createJiraGroups(db);
         },
         onUpgrade: (db, oldVersion, _) async {
           if (oldVersion < 2) {
@@ -114,6 +117,13 @@ class AppDatabase {
               'ALTER TABLE projects ADD COLUMN jira_type_level INTEGER',
             );
           }
+          if (oldVersion < 10) {
+            // Jerarquía: padre de cada ticket y los ancestros que no están en la lista.
+            await db.execute(
+              'ALTER TABLE projects ADD COLUMN jira_parent_key TEXT',
+            );
+            await _createJiraGroups(db);
+          }
         },
       ),
     );
@@ -127,6 +137,22 @@ class AppDatabase {
       project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
       seconds INTEGER NOT NULL,
       PRIMARY KEY (day, project_id)
+    )
+  ''');
+
+  /// Ancestros de los tickets de la lista que no están en ella (cabeceras de grupo). Se
+  /// reemplaza entera en cada sincronización.
+  static Future<void> _createJiraGroups(Database db) => db.execute('''
+    CREATE TABLE IF NOT EXISTS jira_groups (
+      key TEXT PRIMARY KEY,
+      summary TEXT NOT NULL DEFAULT '',
+      url TEXT NOT NULL DEFAULT '',
+      type TEXT,
+      type_icon TEXT,
+      type_level INTEGER,
+      status TEXT,
+      status_category TEXT,
+      parent_key TEXT
     )
   ''');
 
@@ -152,6 +178,8 @@ class AppDatabase {
         'jira_estimate_s': issue.jiraEstimateSeconds,
         'jira_remaining_s': issue.jiraRemainingSeconds,
         'jira_spent_s': issue.jiraSpentSeconds,
+        // El padre viene siempre de la búsqueda: `null` = ahora no tiene.
+        'jira_parent_key': issue.jiraParentKey,
         // Solo si Jira lo informó: no se borra un tipo ya conocido.
         if (issue.jiraIssueType != null) ...{
           'jira_type': issue.jiraIssueType,
@@ -181,6 +209,8 @@ class AppDatabase {
           'jira_estimate_s': v.estimateSeconds,
           'jira_remaining_s': v.remainingSeconds,
           'jira_spent_s': v.spentSeconds,
+          // El padre solo se escribe si se consultó (`changeStatus` no lo trae).
+          if (v.parent != null) 'jira_parent_key': v.parent!.key,
           // El tipo solo se escribe si se consultó (p. ej. `changeStatus` no lo trae).
           if (v.issueType != null) ...{
             'jira_type': v.issueType,
@@ -192,6 +222,43 @@ class AppDatabase {
         whereArgs: [key],
       ),
     );
+    await batch.commit(noResult: true);
+  }
+
+  Future<List<JiraGroup>> groups() async {
+    final rows = await _db.query('jira_groups');
+    return [
+      for (final r in rows)
+        JiraGroup(
+          key: r['key'] as String,
+          summary: (r['summary'] as String?) ?? '',
+          url: (r['url'] as String?) ?? '',
+          issueType: r['type'] as String?,
+          issueTypeIconUrl: r['type_icon'] as String?,
+          issueTypeLevel: r['type_level'] as int?,
+          status: r['status'] as String?,
+          statusCategory: r['status_category'] as String?,
+          parentKey: r['parent_key'] as String?,
+        ),
+    ];
+  }
+
+  /// Sustituye todas las cabeceras de grupo (los ancestros que ya no hacen falta se van).
+  Future<void> replaceGroups(List<JiraGroup> groups) async {
+    final batch = _db.batch()..delete('jira_groups');
+    for (final g in groups) {
+      batch.insert('jira_groups', {
+        'key': g.key,
+        'summary': g.summary,
+        'url': g.url,
+        'type': g.issueType,
+        'type_icon': g.issueTypeIconUrl,
+        'type_level': g.issueTypeLevel,
+        'status': g.status,
+        'status_category': g.statusCategory,
+        'parent_key': g.parentKey,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
     await batch.commit(noResult: true);
   }
 

@@ -124,9 +124,43 @@ abstract final class TileLimits {
   static const double typeIcon = 16;
   static const double typeIconGap = 5;
 
+  /// Sangría por nivel de la jerarquía (hijo bajo padre) y botón de plegar/desplegar. La
+  /// sangría real se recorta para que el hueco del estado no baje de `statusSlotMinWidth`
+  /// (ver `maxIndentFor`); la guía vertical marca el nivel aunque casi no haya sangría.
+  static const double treeIndent = 12;
+  static const double treeToggle = 22;
+  static const double treeGuideWidth = 2;
+
+  /// Cuánto se puede sangrar una tarjeta en una ventana de `windowWidth` sin que el hueco de
+  /// la etiqueta de estado baje de `statusSlotMinWidth`. En la ventana mínima casi nada.
+  static double maxIndentFor(double windowWidth) =>
+      math.max(0, statusSlotWidth(windowWidth) - statusSlotMinWidth);
+
+  /// Sangría real de una fila de profundidad `depth`.
+  static double indentFor(int depth, double windowWidth) =>
+      math.min(depth * treeIndent, maxIndentFor(windowWidth));
+
+  /// Tarjeta compacta (subtareas y niveles profundos): menos relleno vertical, play regular
+  /// y cronómetro menor. Es más estrecha que la normal, así que el hueco del estado
+  /// siempre es igual o mayor (la sangría se calcula con la normal: es lo conservador).
+  static const double compactPaddingV = AppSpacing.xs;
+  static const AppIconButtonSize compactPlay = AppIconButtonSize.regular;
+  static const int compactFromDepth = 2;
+
+  /// Cabecera de grupo: franja de acento a la izquierda.
+  static const double groupStripe = 4;
+
+  /// Conectores del árbol: grosor del trazo, distancia de la línea al borde de la tarjeta
+  /// y largo del tramo horizontal del codo.
+  static const double connectorStroke = 1.5;
+  static const double connectorGap = 7;
+
+  /// Punto que avisa de un cronómetro en marcha dentro de una rama plegada.
+  static const double runningDot = 7;
+
   /// Ancho que ocupan los elementos de ancho fijo de la fila.
-  static double fixedWidth({int actions = maxActions}) =>
-      AppIconButtonSize.large.box +
+  static double fixedWidth({int actions = maxActions, bool compact = false}) =>
+      (compact ? compactPlay.box : AppIconButtonSize.large.box) +
       gap +
       timeMaxWidth +
       actions * AppIconButtonSize.compact.box;
@@ -135,12 +169,13 @@ abstract final class TileLimits {
   static double statusSlotWidth(
     double windowWidth, {
     int actions = maxActions,
+    bool compact = false,
   }) =>
       windowWidth -
       2 * listInset -
       (paddingLeft + paddingRight) -
       2 * border -
-      fixedWidth(actions: actions);
+      fixedWidth(actions: actions, compact: compact);
 }
 
 /// Barra de búsqueda, orden y filtros de la lista (una sola fila bajo el progreso del día).

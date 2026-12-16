@@ -43,6 +43,12 @@ class Project {
   final String? jiraIssueTypeIconUrl;
   final int? jiraIssueTypeLevel;
 
+  /// Clave del issue padre en Jira (historia de una tarea, tarea de una subtarea, épica de
+  /// una historia…), sea cual sea su tipo. `null` si no tiene padre o aún no se sabe. El
+  /// padre puede no estar en la lista (solo se importan los asignados al usuario): entonces
+  /// se muestra como un `JiraGroup`.
+  final String? jiraParentKey;
+
   bool get hasJiraTracking =>
       jiraEstimateSeconds != null ||
       jiraRemainingSeconds != null ||
@@ -66,6 +72,7 @@ class Project {
     this.jiraIssueType,
     this.jiraIssueTypeIconUrl,
     this.jiraIssueTypeLevel,
+    this.jiraParentKey,
   });
 
   bool get isRunning => startedAtMs != null;
@@ -109,6 +116,7 @@ class Project {
     jiraIssueType: jiraIssueType,
     jiraIssueTypeIconUrl: jiraIssueTypeIconUrl,
     jiraIssueTypeLevel: jiraIssueTypeLevel,
+    jiraParentKey: jiraParentKey,
   );
 
   Project copyWith({
@@ -138,6 +146,7 @@ class Project {
       jiraIssueType: jiraIssueType,
       jiraIssueTypeIconUrl: jiraIssueTypeIconUrl,
       jiraIssueTypeLevel: jiraIssueTypeLevel,
+      jiraParentKey: jiraParentKey,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'package:gestion_time_proyect/domain/entities/day_key.dart';
+import 'package:gestion_time_proyect/domain/entities/jira_group.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/domain/entities/worklog_entry.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_entities.dart';
@@ -225,10 +226,7 @@ class JiraApi {
     final key = raw['key'] as String;
     final fields = (raw['fields'] as Map<String, dynamic>?) ?? const {};
     final isSubtask = (fields['issuetype'] as Map?)?['subtask'] == true;
-    final parent = fields['parent'];
-    final parentKey = isSubtask && parent is Map
-        ? parent['key'] as String?
-        : null;
+    final parentKey = _parentKeyOf(fields['parent']);
     final status = _parseStatus(fields['status']);
     final tracking = _parseTracking(fields['timetracking']);
     final type = _parseIssueType(fields['issuetype']);
@@ -238,6 +236,7 @@ class JiraApi {
       description: adfToText(fields['description']),
       url: '${site.url}/browse/$key',
       parentKey: parentKey,
+      isSubtask: isSubtask,
       status: status?.status,
       statusCategory: status?.category,
       estimateSeconds: tracking.estimate,
@@ -248,6 +247,13 @@ class JiraApi {
       issueTypeLevel: type?.level,
       assigneeId: _accountIdOf(fields['assignee']),
     );
+  }
+
+  /// `fields.parent` → clave del padre, sea cual sea su tipo. `null` si no tiene.
+  static String? _parentKeyOf(Object? parent) {
+    if (parent is! Map) return null;
+    final key = parent['key'];
+    return key is String && key.isNotEmpty ? key : null;
   }
 
   static String? _accountIdOf(Object? user) {
@@ -350,17 +356,16 @@ class JiraApi {
   /// JQL para no interpolar texto arbitrario.
   static final _issueKey = RegExp(r'^[A-Za-z][A-Za-z0-9_]*-\d+$');
 
-  /// Estado y seguimiento de tiempo actuales de varios issues por clave, aunque ya
-  /// no estén asignados al usuario ni sean pendientes. Si una clave ya no existe
-  /// (o no hay acceso), Jira rechaza toda la consulta con 400: se divide el grupo
-  /// a la mitad hasta aislarla, y esa clave simplemente no aparece en el resultado.
-  Future<Map<String, JiraLive>> liveInfoFor({
+  /// Lee issues por clave (`key in (...)`) en grupos de 50 y entrega cada uno a `onIssue`.
+  /// Si una clave ya no existe (o no hay acceso), Jira rechaza toda la consulta con 400: se
+  /// divide el grupo a la mitad hasta aislarla, y esa clave simplemente no aparece.
+  Future<void> _searchByKeys({
     required String accessToken,
     required JiraSite site,
     required Iterable<String> keys,
+    required String fields,
+    required void Function(Map<String, dynamic> issue) onIssue,
   }) async {
-    final result = <String, JiraLive>{};
-
     Future<void> fetch(List<String> chunk) async {
       if (chunk.isEmpty) return;
       final res = await _http.get(
@@ -369,7 +374,7 @@ class JiraApi {
           '/ex/jira/${site.id}/rest/api/3/search/jql',
           {
             'jql': 'key in (${chunk.join(',')})',
-            'fields': 'status,timetracking,issuetype',
+            'fields': fields,
             'maxResults': '100',
           },
         ),
@@ -394,10 +399,35 @@ class JiraApi {
       }
       final json = jsonDecode(res.body) as Map<String, dynamic>;
       for (final raw in (json['issues'] as List? ?? const [])) {
-        final issue = raw as Map<String, dynamic>;
+        onIssue(raw as Map<String, dynamic>);
+      }
+    }
+
+    final valid = keys.where(_issueKey.hasMatch).toSet().toList();
+    for (var i = 0; i < valid.length; i += 50) {
+      await fetch(
+        valid.sublist(i, i + 50 > valid.length ? valid.length : i + 50),
+      );
+    }
+  }
+
+  /// Estado, seguimiento de tiempo, tipo y padre actuales de varios issues por clave, aunque
+  /// ya no estén asignados al usuario ni sean pendientes.
+  Future<Map<String, JiraLive>> liveInfoFor({
+    required String accessToken,
+    required JiraSite site,
+    required Iterable<String> keys,
+  }) async {
+    final result = <String, JiraLive>{};
+    await _searchByKeys(
+      accessToken: accessToken,
+      site: site,
+      keys: keys,
+      fields: 'status,timetracking,issuetype,parent',
+      onIssue: (issue) {
         final fields = issue['fields'] as Map<String, dynamic>?;
         final status = _parseStatus(fields?['status']);
-        if (status == null) continue;
+        if (status == null) return;
         final t = _parseTracking(fields?['timetracking']);
         final type = _parseIssueType(fields?['issuetype']);
         result[issue['key'] as String] = JiraLive(
@@ -409,16 +439,47 @@ class JiraApi {
           issueType: type?.name,
           issueTypeIconUrl: type?.iconUrl,
           issueTypeLevel: type?.level,
+          parent: JiraParentField(_parentKeyOf(fields?['parent'])),
         );
-      }
-    }
+      },
+    );
+    return result;
+  }
 
-    final valid = keys.where(_issueKey.hasMatch).toSet().toList();
-    for (var i = 0; i < valid.length; i += 50) {
-      await fetch(
-        valid.sublist(i, i + 50 > valid.length ? valid.length : i + 50),
-      );
-    }
+  /// Datos de los tickets que son ancestros de los de la lista pero no están en ella (la
+  /// historia o la épica de una tarea), para dibujarlos como cabecera de grupo. Una clave que
+  /// no existe o a la que no hay acceso simplemente no aparece.
+  Future<List<JiraGroup>> groupInfoFor({
+    required String accessToken,
+    required JiraSite site,
+    required Iterable<String> keys,
+  }) async {
+    final result = <JiraGroup>[];
+    await _searchByKeys(
+      accessToken: accessToken,
+      site: site,
+      keys: keys,
+      fields: 'summary,status,issuetype,parent',
+      onIssue: (issue) {
+        final key = issue['key'] as String;
+        final fields = (issue['fields'] as Map<String, dynamic>?) ?? const {};
+        final status = _parseStatus(fields['status']);
+        final type = _parseIssueType(fields['issuetype']);
+        result.add(
+          JiraGroup(
+            key: key,
+            summary: (fields['summary'] as String?) ?? '',
+            url: '${site.url}/browse/$key',
+            issueType: type?.name,
+            issueTypeIconUrl: type?.iconUrl,
+            issueTypeLevel: type?.level,
+            status: status?.status,
+            statusCategory: status?.category,
+            parentKey: _parentKeyOf(fields['parent']),
+          ),
+        );
+      },
+    );
     return result;
   }
 
@@ -520,7 +581,10 @@ class JiraApi {
     final until = to.add(const Duration(days: 1)).millisecondsSinceEpoch;
     final entries = <WorklogEntry>[];
     for (var i = 0; i < issues.length; i += 4) {
-      final chunk = issues.sublist(i, i + 4 > issues.length ? issues.length : i + 4);
+      final chunk = issues.sublist(
+        i,
+        i + 4 > issues.length ? issues.length : i + 4,
+      );
       final results = await Future.wait([
         for (final issue in chunk)
           _worklogsOfIssue(

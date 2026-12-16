@@ -44,6 +44,15 @@ eliminaron a propósito; no las vuelvas a agregar.
   día y ocultar finalizados (**activado por defecto**; no oculta un finalizado que corre o tiene
   tiempo por subir). Con filtros activos, o con finalizados ocultos, muestra «Mostrando X de Y» con **Limpiar** o **Mostrar finalizados**. Se recuerdan
   al reabrir la app (la búsqueda no). Solo cambian lo que se ve: el progreso del día cuenta todo.
+- **Jerarquía de la lista:** los tickets se ven como árbol —épica → historia → tarea → subtarea—
+  y cada rama se **pliega y despliega** con su chevron. Si el padre no está en tu lista (solo se
+  importan los asignados a ti) sale como **cabecera de grupo**: clave, nombre, tipo y estado, sin
+  cronómetro ni corte y sin contar en los totales (con franja de color según su tipo). Cada rama
+  muestra cuántos hijos tiene y lo que suman; los hijos van unidos por conectores y las subtareas y
+  niveles hondos usan una tarjeta compacta. Se pliega con el chevron o pulsando la cabecera, con
+  animación, y el menú de orden tiene **Plegar todo** y **Desplegar todo**. Un ticket en marcha nunca
+  queda oculto: si su rama está plegada, la cabecera avisa que dentro corre algo. Lo plegado se recuerda. **Agrupar por jerarquía**
+  (activado) vuelve a la lista plana de siempre.
 - **Cambiar el estado de un ticket de Jira:** pulsa su chip de estado (tarjeta o Información) y
   elige uno de los estados que el flujo permite; solo se refleja en la app si Jira lo acepta.
 - **Sincronizar Jira automáticamente** (interruptor en **Ventana**, activo por defecto): con la
@@ -215,9 +224,10 @@ Los archivos `generated_plugin_registrant.*`, `GeneratedPluginRegistrant.swift` 
 - **Base de datos:** la versión 2 agregó `jira_key`, la 3 `jira_logged_ms` (total enviado a
   Jira), la 4 `jira_status` y `jira_status_category`, y la 5 `jira_estimate_s`,
   `jira_remaining_s` y `jira_spent_s` (seguimiento de tiempo, en segundos; `NULL` = Jira no lo
-  informa), la 8 `time_since_ms` y la 9 `jira_type`, `jira_type_icon` y `jira_type_level` (tipo
-  del ticket). Las migraciones conservan los datos.
-- **Preferencias guardadas:** `always_on_top`, `opacity` (vista completa) y `opacity_compact`
+  informa), la 8 `time_since_ms`, la 9 `jira_type`, `jira_type_icon` y `jira_type_level` (tipo
+  del ticket) y la 10 `jira_parent_key` más la tabla `jira_groups` (los ancestros que no están en la
+  lista). Las migraciones conservan los datos.
+- **Preferencias guardadas:** `collapsed_tree` (ramas plegadas), `always_on_top`, `opacity` (vista completa) y `opacity_compact`
   (vista simple). Qué vista está abierta **no** se guarda.
 
 ## Icono de la app

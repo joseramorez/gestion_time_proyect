@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:gestion_time_proyect/domain/entities/jira_group.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/data/models/project_filter_model.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/domain/entities/project_filter.dart';
+import 'package:gestion_time_proyect/domain/entities/tree_row.dart';
 import 'package:gestion_time_proyect/domain/repositories/projects_repository.dart';
 import 'package:gestion_time_proyect/domain/repositories/work_log_repository.dart';
 import 'package:gestion_time_proyect/domain/usecases/apply_jira_cut.dart';
+import 'package:gestion_time_proyect/domain/usecases/build_project_tree.dart';
 import 'package:gestion_time_proyect/domain/usecases/clear_project.dart';
 import 'package:gestion_time_proyect/domain/usecases/filter_projects.dart';
 import 'package:gestion_time_proyect/domain/usecases/pause_project.dart';
@@ -109,6 +113,8 @@ class ProjectsController extends ChangeNotifier {
     _confirmClose = (await _repo.setting('confirm_close')) != '0';
     _autoSyncJira = (await _repo.setting('jira_auto_sync')) != '0';
     _filter = ProjectFilterModel.tryParse(await _repo.setting('list_filter'));
+    _groups = await _repo.groups();
+    _collapsed = _parseCollapsed(await _repo.setting('collapsed_tree'));
     final saved = double.tryParse(await _repo.setting('opacity') ?? '');
     if (saved != null) _opacity = saved.clamp(minOpacity, 1.0).toDouble();
     final savedCompact = double.tryParse(
@@ -152,6 +158,80 @@ class ProjectsController extends ChangeNotifier {
   /// `projects` sigue teniendo todo (totales del día, vista simple, etc.).
   List<Project> get visibleProjects =>
       _filterProjects(_projects, _filter, _clock());
+
+  // --- Jerarquía (árbol plegable) ---
+
+  static const _buildTree = BuildProjectTree();
+  List<JiraGroup> _groups = [];
+  Set<String> _collapsed = {};
+
+  /// Ancestros de los tickets de la lista que no están en ella (cabeceras de grupo).
+  List<JiraGroup> get groups => List.unmodifiable(_groups);
+
+  /// Ramas plegadas por el usuario (clave de Jira o `id:<n>`). Se guardan.
+  Set<String> get collapsed => Set.unmodifiable(_collapsed);
+
+  /// La lista como árbol: cada ticket bajo su padre, con los filtros y el orden aplicados.
+  /// Los totales del día y demás siguen mirando solo `projects`.
+  List<TreeRow> get visibleTree => _buildTree(
+    all: _projects,
+    visible: visibleProjects,
+    groups: _groups,
+    collapsed: _collapsed,
+    filter: _filter,
+    now: _clock(),
+  );
+
+  /// Pliega o despliega una rama y lo guarda al instante.
+  Future<void> toggleCollapsed(String key) async {
+    _collapsed = _collapsed.contains(key)
+        ? ({..._collapsed}..remove(key))
+        : {..._collapsed, key};
+    notifyListeners();
+    await _saveCollapsed();
+  }
+
+  Future<void> _saveCollapsed() => _repo.setSetting(
+    'collapsed_tree',
+    jsonEncode(_collapsed.toList()..sort()),
+  );
+
+  /// ¿Hay alguna rama que plegar o desplegar? (Para mostrar «Plegar todo» y «Desplegar todo».)
+  bool get hasBranches =>
+      _buildTree.branchKeys(all: _projects, groups: _groups).isNotEmpty;
+
+  /// Pliega todas las ramas de la lista. Se guarda al instante.
+  Future<void> collapseAll() async {
+    _collapsed = _buildTree.branchKeys(all: _projects, groups: _groups);
+    notifyListeners();
+    await _saveCollapsed();
+  }
+
+  /// Despliega todas las ramas.
+  Future<void> expandAll() async {
+    _collapsed = {};
+    notifyListeners();
+    await _saveCollapsed();
+  }
+
+  /// Sustituye las cabeceras de grupo (lo llama la sincronización con Jira).
+  Future<void> replaceGroups(List<JiraGroup> groups) async {
+    await _repo.replaceGroups(groups);
+    _groups = List.of(groups);
+    notifyListeners();
+  }
+
+  static Set<String> _parseCollapsed(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      return {
+        for (final k in jsonDecode(raw) as List)
+          if (k is String) k,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
 
   /// Cuántas entradas oculta el filtro.
   int get hiddenCount => _projects.length - visibleProjects.length;

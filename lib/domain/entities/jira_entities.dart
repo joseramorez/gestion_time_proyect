@@ -63,6 +63,7 @@ class JiraIssue {
     required this.description,
     required this.url,
     this.parentKey,
+    this.isSubtask = false,
     this.status,
     this.statusCategory,
     this.estimateSeconds,
@@ -79,8 +80,12 @@ class JiraIssue {
   final String description;
   final String url;
 
-  /// Clave del issue padre si esto es una subtarea.
+  /// Clave del issue padre, sea cual sea su tipo (la historia de una tarea, la tarea de una
+  /// subtarea, la épica de una historia…). `null` si no tiene.
   final String? parentKey;
+
+  /// ¿El tipo del ticket es una subtarea? (No depende de que tenga padre.)
+  final bool isSubtask;
 
   /// Estado actual en Jira y su categoría (`new`, `indeterminate`, `done`).
   final String? status;
@@ -101,13 +106,11 @@ class JiraIssue {
   /// mí» siempre es el propio usuario: de ahí se aprende quién es.
   final String? assigneeId;
 
-  bool get isSubtask => parentKey != null;
-
   /// El ticket como entrada de la lista de la app.
   Project toProject() => Project(
     name: '$key $summary',
     description: [
-      if (isSubtask) 'Subtarea de $parentKey',
+      if (isSubtask && parentKey != null) 'Subtarea de $parentKey',
       if (description.isNotEmpty) description,
     ].join('\n\n'),
     link: url,
@@ -120,6 +123,7 @@ class JiraIssue {
     jiraIssueType: issueType,
     jiraIssueTypeIconUrl: issueTypeIconUrl,
     jiraIssueTypeLevel: issueTypeLevel,
+    jiraParentKey: parentKey,
   );
 }
 

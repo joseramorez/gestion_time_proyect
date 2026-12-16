@@ -15,6 +15,7 @@ class JiraLive {
     this.issueType,
     this.issueTypeIconUrl,
     this.issueTypeLevel,
+    this.parent,
   });
 
   /// Nombre del estado y su categoría (`new`, `indeterminate`, `done`).
@@ -32,4 +33,15 @@ class JiraLive {
   final String? issueType;
   final String? issueTypeIconUrl;
   final int? issueTypeLevel;
+
+  /// Padre del issue. `null` = no se consultó (p. ej. `changeStatus`): al guardar NO se borra
+  /// el padre ya conocido. `JiraParentField(null)` = se consultó y no tiene padre.
+  final JiraParentField? parent;
+}
+
+/// Resultado de consultar el padre de un issue: su clave, o `null` si no tiene.
+class JiraParentField {
+  const JiraParentField(this.key);
+
+  final String? key;
 }

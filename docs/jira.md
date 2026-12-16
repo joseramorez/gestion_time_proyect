@@ -141,6 +141,19 @@ no se puede descargar: sin permiso, sin red, icono sin id) se muestra un **icono
 tipo (error, historia, tarea, épica, subtarea u otro); un fallo de este tipo nunca muestra un error
 ni pide iniciar sesión de nuevo. Las entradas manuales no tienen tipo («Sin tipo» en el filtro).
 
+**Jerarquía (padre, historia, épica).** Cada ticket guarda la clave de su padre (`fields.parent`,
+sea cual sea su tipo: la historia de una tarea, la tarea de una subtarea, la épica de una historia).
+Como solo se importan los tickets asignados a ti, el padre suele no estar en la lista; al
+sincronizar se piden en `key in (...)` (`JiraApi.groupInfoFor`, en trozos de 50, aislando por
+bisección una clave inexistente) los padres que faltan, y de esos los suyos, hasta 3 niveles
+(tarea → historia → épica). Se guardan en la tabla `jira_groups`, que se **reemplaza entera** en cada
+sincronización, y se dibujan como cabeceras de grupo sin cronómetro ni corte. Usa el mismo permiso de
+lectura (`read:jira-work`). Un padre al que no se tiene acceso no aparece y su hijo queda en la raíz.
+Si leer la jerarquía falla, lo importado se conserva, se mantienen los grupos anteriores y el mensaje
+avisa «No se pudo leer la jerarquía de los tickets». Los tickets guardados antes de la v10 no tienen
+padre hasta la siguiente sincronización (manual o automática). `liveInfoFor` también refresca el
+padre; `changeStatus` no lo toca.
+
 **Seguimiento de tiempo.** El detalle del ticket muestra una sección *Seguimiento de tiempo ·
 Jira* con tres valores y una barra de progreso:
 
@@ -321,7 +334,7 @@ como de hoy; si el ticket trae tiempo de un día anterior, su diálogo avisa de 
 del día para anotarlo en el día trabajado.
 
 Al actualizar a esta versión se **borran** las tablas `work_intervals` y `day_cuts` del
-historial de la versión anterior (la base pasa a v7, luego a v8, que añade `time_since_ms`, y a v9, que añade el tipo de ticket); proyectos, ajustes y lo subido se
+historial de la versión anterior (la base pasa a v7, luego a v8, que añade `time_since_ms`, a v9, que añade el tipo de ticket, y a v10, que añade el padre y la tabla `jira_groups`); proyectos, ajustes y lo subido se
 conservan. **Sin verificar contra Jira real:** el envío de worklogs se probó con Atlassian
 simulado.
 
@@ -404,6 +417,9 @@ bien leído y se avisa. **Sin verificar contra Jira real:** se probó con Atlass
 | `lib/presentation/screens/dialogs/jira_dialog.dart` | Diálogo: credenciales, URL de callback con botón Copiar, sesión, sincronizar |
 | `lib/widgets/chips/status_chip.dart` | Etiqueta de estado con color por categoría |
 | `lib/domain/entities/jira_live.dart` | Datos de Jira que cambian solos (estado, seguimiento de tiempo y tipo), usados para refrescar |
+| `lib/domain/entities/jira_group.dart` | Ancestro de un ticket de la lista que no está en ella (cabecera de grupo) |
+| `lib/domain/usecases/build_project_tree.dart` | Convierte la lista filtrada en el árbol plano de filas (`ProjectRow`/`GroupRow`): padres, ancestros como contexto, orden entre hermanos, plegado |
+| `lib/presentation/screens/jira_group_tile.dart` | `JiraGroupTile` (cabecera de grupo) y `TreeIndent` (sangría y guía vertical) |
 | `lib/data/datasources/icon_cache.dart` | Caché en disco (`FileIconCache`) y en memoria (pruebas) de los iconos de tipo de ticket |
 | `lib/presentation/screens/issue_type_visual.dart` | Icono de un ticket: el oficial si ya se descargó y, si no, el propio de respaldo (`ClassifyIssueType`) |
 | `lib/presentation/screens/dialogs/jira_cut_dialog.dart` | Diálogo de corte: resumen en vivo, tiempo y comentario editables, envío |

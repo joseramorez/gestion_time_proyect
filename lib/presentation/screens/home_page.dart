@@ -6,6 +6,9 @@ import 'package:gestion_time_proyect/presentation/screens/close_guard.dart';
 import 'package:gestion_time_proyect/presentation/screens/compact_view.dart';
 import 'package:gestion_time_proyect/presentation/screens/day_progress_bar.dart';
 import 'package:gestion_time_proyect/presentation/screens/issue_type_visual.dart';
+import 'package:gestion_time_proyect/presentation/screens/jira_group_tile.dart';
+import 'package:gestion_time_proyect/presentation/screens/project_tree_list.dart';
+import 'package:gestion_time_proyect/presentation/screens/ticket_title.dart';
 import 'package:gestion_time_proyect/presentation/screens/list_filter_bar.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/daily_controller.dart';
 
@@ -15,6 +18,7 @@ import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dar
 import 'package:gestion_time_proyect/core/utils/duration_format.dart';
 import 'package:gestion_time_proyect/domain/entities/day_key.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
+import 'package:gestion_time_proyect/domain/entities/tree_row.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/day_cut_dialog.dart';
 import 'package:gestion_time_proyect/presentation/screens/dialogs/jira_cut_dialog.dart';
@@ -327,39 +331,75 @@ class HomePage extends StatelessWidget {
                         actionIcon: AppIcons.add,
                         onAction: () => showProjectForm(context, controller),
                       )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(
-                          TileLimits.listInset,
-                          AppSpacing.xs,
-                          TileLimits.listInset,
-                          AppSpacing.md,
-                        ),
-                        itemCount: projects.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.sm),
-                        itemBuilder: (_, i) => ProjectTile(
-                          project: projects[i],
-                          controller: controller,
-                          jira: jira,
-                          startBlockedTooltip: daily.isStartBlocked(projects[i])
-                              ? startBlockedTooltip(projects[i])
-                              : null,
-                          // Un ticket con tiempo de otro día se sube desde el corte del
-                          // día, que lo anota en el día trabajado.
-                          onCutDay: daily.carriesOlderTime(projects[i])
-                              ? () => showDayCutDialog(
-                                  context,
-                                  daily,
-                                  jira,
-                                  controller,
-                                )
-                              : null,
-                        ),
-                      ),
+                    : _buildList(context, projects),
               ),
             ],
           ),
         );
+      },
+    );
+  }
+
+  /// Un ticket de la lista, con lo que lo bloquea o lo redirige según el día.
+  Widget _tile(
+    BuildContext context,
+    Project project, {
+    ProjectRow? row,
+    bool reserveToggle = false,
+  }) => ProjectTile(
+    project: project,
+    controller: controller,
+    jira: jira,
+    row: row,
+    reserveToggle: reserveToggle,
+    compact:
+        row != null &&
+        (row.depth >= TileLimits.compactFromDepth ||
+            isSubtaskType(project.jiraIssueType, project.jiraIssueTypeLevel)),
+    onToggle: row == null ? null : () => controller.toggleCollapsed(row.key),
+    startBlockedTooltip: daily.isStartBlocked(project)
+        ? startBlockedTooltip(project)
+        : null,
+    // Un ticket con tiempo de otro día se sube desde el corte del día, que lo anota en el
+    // día trabajado.
+    onCutDay: daily.carriesOlderTime(project)
+        ? () => showDayCutDialog(context, daily, jira, controller)
+        : null,
+  );
+
+  /// La lista: como árbol (cada ticket bajo su padre, plegable) o plana según el interruptor
+  /// «Agrupar por jerarquía».
+  Widget _buildList(BuildContext context, List<Project> projects) {
+    if (!controller.filter.groupByHierarchy) {
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(
+          TileLimits.listInset,
+          AppSpacing.xs,
+          TileLimits.listInset,
+          AppSpacing.md,
+        ),
+        itemCount: projects.length,
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+        itemBuilder: (_, i) => _tile(context, projects[i]),
+      );
+    }
+    final rows = controller.visibleTree;
+    // Con alguna rama en la lista, todas las filas reservan el hueco del chevron.
+    final reserve = rows.any((r) => r.hasChildren);
+    return ProjectTreeList(
+      rows: rows,
+      rowBuilder: (context, row) => switch (row) {
+        ProjectRow() => _tile(
+          context,
+          row.project,
+          row: row,
+          reserveToggle: reserve,
+        ),
+        GroupRow() => JiraGroupTile(
+          row: row,
+          jira: jira,
+          onToggle: () => controller.toggleCollapsed(row.key),
+        ),
       },
     );
   }
@@ -481,11 +521,29 @@ class ProjectTile extends StatelessWidget {
     required this.jira,
     this.startBlockedTooltip,
     this.onCutDay,
+    this.row,
+    this.reserveToggle = false,
+    this.onToggle,
+    this.compact = false,
   });
 
   final Project project;
   final ProjectsController controller;
   final JiraController jira;
+
+  /// Si la lista se ve como árbol, la fila con su profundidad, sus hijos y si está plegada.
+  final ProjectRow? row;
+
+  /// Deja el hueco del chevron aunque este ticket no tenga hijos, para que los nombres de
+  /// todas las filas queden alineados.
+  final bool reserveToggle;
+
+  /// Pliega o despliega la rama de este ticket.
+  final VoidCallback? onToggle;
+
+  /// Tarjeta compacta (subtareas y niveles profundos): menos alta, con el play y el
+  /// cronómetro más pequeños.
+  final bool compact;
 
   /// Si no es `null`, el ticket trae tiempo de un día anterior sin subir: no se puede
   /// iniciar (pausar sí) y este texto explica por qué.
@@ -549,6 +607,54 @@ class ProjectTile extends StatelessWidget {
     }
   }
 
+  /// Línea del nombre: chevron (si tiene hijos), icono de tipo, nombre (clave tenue + título)
+  /// y, si tiene hijos, su resumen. Con hijos, toda la línea pliega y despliega.
+  Widget _nameLine() {
+    final r = row;
+    final branch = r != null && r.hasChildren;
+    final line = Padding(
+      padding: const EdgeInsets.only(left: 2, right: AppSpacing.sm),
+      child: Row(
+        children: [
+          if (branch)
+            AppTreeToggle(
+              expanded: r.expanded,
+              tooltip: r.locked
+                  ? 'Desplegado mientras hay una búsqueda activa'
+                  : r.expanded
+                  ? 'Plegar'
+                  : 'Desplegar',
+              onPressed: r.locked ? null : onToggle,
+            )
+          else if (reserveToggle)
+            const SizedBox(width: TileLimits.treeToggle),
+          // Tipo del ticket (Tarea, Error…): icono oficial de Jira o el de respaldo.
+          if (project.jiraIssueType != null) ...[
+            issueTypeIconFor(project, jira),
+            const SizedBox(width: TileLimits.typeIconGap),
+          ],
+          Expanded(
+            child: TicketTitle(name: project.name, jiraKey: project.jiraKey),
+          ),
+          if (branch) ...[
+            const SizedBox(width: AppSpacing.xs),
+            TreeSummary(
+              children: r.childCount,
+              elapsed: r.descendantsElapsed,
+              running: r.anyRunning && !r.expanded,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (!branch) return line;
+    return InkWell(
+      borderRadius: AppRadius.smAll,
+      onTap: r.locked ? null : onToggle,
+      child: line,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final elapsed = project.elapsed();
@@ -559,11 +665,11 @@ class ProjectTile extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.fast,
       curve: Curves.easeOut,
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         TileLimits.paddingLeft,
-        AppSpacing.sm,
+        compact ? TileLimits.compactPaddingV : AppSpacing.sm,
         TileLimits.paddingRight,
-        AppSpacing.sm,
+        compact ? TileLimits.compactPaddingV : AppSpacing.sm,
       ),
       decoration: BoxDecoration(
         color: running ? scheme.primaryContainer : scheme.surfaceContainerLow,
@@ -580,29 +686,7 @@ class ProjectTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 2, right: AppSpacing.sm),
-            child: Row(
-              children: [
-                // Tipo del ticket (Tarea, Error…): icono oficial de Jira o el de respaldo.
-                if (project.jiraIssueType != null) ...[
-                  issueTypeIconFor(project, jira),
-                  const SizedBox(width: TileLimits.typeIconGap),
-                ],
-                Expanded(
-                  child: Text(
-                    project.name,
-                    maxLines: TileLimits.nameMaxLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: AppFontSize.body,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _nameLine(),
           const SizedBox(height: AppSpacing.xs),
           Row(
             children: [
@@ -611,7 +695,9 @@ class ProjectTile extends StatelessWidget {
                 variant: running
                     ? AppIconButtonVariant.filled
                     : AppIconButtonVariant.tonal,
-                size: AppIconButtonSize.large,
+                size: compact
+                    ? TileLimits.compactPlay
+                    : AppIconButtonSize.large,
                 tooltip: running
                     ? 'Pausar'
                     : startBlockedTooltip ??
@@ -641,7 +727,9 @@ class ProjectTile extends StatelessWidget {
                         softWrap: false,
                         style: TextStyle(
                           fontFeatures: const [FontFeature.tabularFigures()],
-                          fontSize: AppFontSize.timer,
+                          fontSize: compact
+                              ? AppFontSize.timerCompact
+                              : AppFontSize.timer,
                           fontWeight: FontWeight.w700,
                           height: 1.15,
                           color: running ? scheme.primary : scheme.onSurface,

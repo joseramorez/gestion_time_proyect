@@ -78,6 +78,7 @@ Ninguna pantalla usa `Icons.*` directamente.
 | Componente | Carpeta | Para qué | Límites y reglas |
 | --- | --- | --- | --- |
 | `AppIconButton` | `buttons/` | único botón de icono | exige `tooltip`; 3 tamaños; 3 variantes (`plain`, `tonal`, `filled`); fija los colores de `tonal`/`filled` para que una `AppBar` no los pise |
+| `AppTreeToggle` | `buttons/` | chevron para plegar/desplegar una rama de la lista | exige `tooltip`; `TileLimits.treeToggle` (22 px); un solo icono que gira al desplegar; `onPressed: null` lo deshabilita (rama desplegada a la fuerza) |
 | `AppTextField` | `inputs/` | único campo de texto | constructores: normal, `.multiline` (tope `FieldLimits`), `.secret`, `.digits` (solo dígitos, centrado, máximo de dígitos) |
 | `RobustPaste` | `inputs/` | `Ctrl+V` con reintentos | ya aplicado dentro de `showFittedDialog` |
 | `AppChip` | `chips/` | estado o dato corto | una línea; `maxWidth` ≤ `ChipLimits.maxWidth`; tonos `neutral`, `accent`, `success`, `danger`, `brand`; variantes `badge` (con borde) y `soft` (plana, con `icon` o con un `leading` propio de ~14 px); `muted` = "aún sin dato" |
@@ -119,6 +120,48 @@ en la ventana mínima (360×242) con la línea visible.
 4. Probarlo en `test/core/ui_kit_test.dart`: tamaño, límites, estados deshabilitado/vacío y
    que no desborde en la ventana mínima.
 
+
+## Jerarquía de la lista
+
+- La lista se dibuja como árbol (`BuildProjectTree` → `ProjectsController.visibleTree` →
+  `ProjectTreeList`) salvo que «Agrupar por jerarquía» esté apagado en el menú de orden. Cada fila
+  es un `ProjectTile` (un ticket) o un `JiraGroupTile` (un ancestro que no está en la lista, sin
+  cronómetro ni corte).
+- **Cabecera de grupo** (`JiraGroupTile`): franja de `TileLimits.groupStripe` (4 px) y tinte (~10 %)
+  del color de su tipo (`issueAccentFor`: épica violeta, historia verde, tarea azul, error rojo,
+  subtarea turquesa; los colores están en `AppColors.issue*`, uno por tema). Dos líneas: nombre y
+  «Historia · 2 hijos · 1 h 10 m». **Toda la cabecera** pliega y despliega, no solo el chevron.
+- **Nombre** (`TicketTitle`): la clave tenue y de peso normal, el título en negrita. Si el nombre
+  no empieza por la clave (entrada manual) todo es título. El texto completo sigue siendo
+  «ABC-12 Título».
+- **Chevron** (`AppTreeToggle`): un solo icono que gira 90° (`AppMotion.tree`). Va en la **línea del
+  nombre**, antes del icono de tipo, no en la fila de controles: el hueco del estado conserva sus
+  87 px a 360 px. Si hay ramas en la lista, todas las filas reservan ese hueco (`reserveToggle`) para
+  alinear los nombres. Un ticket con hijos muestra al final de esa línea su resumen corto
+  «2 · 1 h 10 m» (`TreeSummary`; el tooltip lo dice con palabras) y **toda la línea** pliega.
+- **Conectores** (`TreeIndent` + `TreeConnectorPainter`): ├ └ y líneas verticales de los ancestros
+  que continúan (`TreeRow.isLast` / `guides`, calculados en el dominio). Van en el margen de la lista
+  a `TileLimits.connectorGap` del borde de la tarjeta.
+- **Sangría adaptable** (`TileLimits.treeIndent` = 12 px por nivel): la real se recorta con
+  `TileLimits.indentFor(depth, windowWidth)` para que el hueco del estado **nunca baje de
+  `statusSlotMinWidth`** (`maxIndentFor`). En la ventana mínima (360 px) apenas queda sangría y las
+  columnas de los conectores se apilan en el margen: el nivel se ve igual.
+- **Tarjeta compacta** (`ProjectTile.compact`): a partir de `TileLimits.compactFromDepth` (2) o si el
+  ticket es una subtarea. Menos relleno vertical, play regular (36 px) y cronómetro de
+  `AppFontSize.timerCompact`. Es más estrecha que la normal: el hueco del estado es mayor
+  (`statusSlotWidth(compact: true)`), y la sangría se calcula con la tarjeta normal (conservador).
+- **Animación** (`ProjectTreeList`): si entre dos builds cambia **un solo bloque contiguo** de filas
+  (≤ 30), el bloque entra (al desplegar) o sale (al plegar; se conserva `AppMotion.tree` para poder
+  animarlo) con una transición de altura. El hueco entre filas va dentro de cada fila para animarse
+  con ella. Búsqueda, filtros y sincronización cambian sin animar.
+- **Plegar todo / Desplegar todo**: entradas del menú de orden, solo con el árbol activo y alguna rama
+  (`ProjectsController.hasBranches`, `collapseAll`, `expandAll`).
+- Con una búsqueda activa todas las ramas se muestran desplegadas a la fuerza (`TreeRow.locked`):
+  el chevron queda deshabilitado con un tooltip que lo explica, y lo plegado por el usuario se
+  conserva y vuelve a aplicarse al limpiar la búsqueda.
+- Un ticket en marcha **no bloquea** el plegado. Una rama plegada que lo contiene lo avisa
+  (`TreeRow.anyRunning`): punto de color y cifras en el color primario en `TreeSummary`, y «· en
+  marcha» en la segunda línea de la cabecera de grupo (que además conserva el borde resaltado).
 
 ## Búsqueda y filtros de la lista
 

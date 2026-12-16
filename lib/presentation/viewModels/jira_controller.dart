@@ -6,6 +6,7 @@ import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
 import 'package:gestion_time_proyect/data/datasources/jira_api.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_entities.dart';
+import 'package:gestion_time_proyect/domain/entities/jira_group.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/domain/entities/worklog_entry.dart';
 import 'package:gestion_time_proyect/domain/errors/jira_exceptions.dart';
@@ -81,15 +82,19 @@ class JiraController extends ChangeNotifier {
 
   /// Clave del icono del tipo de `project` (depende del sitio de la sesión), o `null`
   /// si no hay sesión o la entrada no trae un icono descargable.
-  String? _typeIconKey(Project project) {
+  String? _typeIconKey(String? iconUrl) {
     final site = _session?.siteId;
-    final id = JiraApi.avatarIdOf(project.jiraIssueTypeIconUrl);
+    final id = JiraApi.avatarIdOf(iconUrl);
     return site == null || id == null ? null : '${site}_$id';
   }
 
   /// Icono oficial del tipo del ticket, si ya se tiene. `null` → usar el de respaldo.
-  Uint8List? typeIconFor(Project project) {
-    final key = _typeIconKey(project);
+  Uint8List? typeIconFor(Project project) =>
+      typeIconForUrl(project.jiraIssueTypeIconUrl);
+
+  /// Igual, a partir de la URL del icono (la de un ticket o la de una cabecera de grupo).
+  Uint8List? typeIconForUrl(String? iconUrl) {
+    final key = _typeIconKey(iconUrl);
     return key == null ? null : _typeIcons[key];
   }
 
@@ -98,15 +103,19 @@ class JiraController extends ChangeNotifier {
   /// Es un adorno: no usa `busy`, no muestra errores y nunca lanza.
   Future<void> loadTypeIcons(
     Iterable<Project> projects, {
+    Iterable<JiraGroup> groups = const [],
     bool network = true,
   }) async {
     final session = _session;
     if (session == null) return;
     var changed = false;
     final done = <String>{};
-    for (final p in projects) {
-      final url = p.jiraIssueTypeIconUrl;
-      final key = _typeIconKey(p);
+    final urls = [
+      for (final p in projects) p.jiraIssueTypeIconUrl,
+      for (final g in groups) g.issueTypeIconUrl,
+    ];
+    for (final url in urls) {
+      final key = _typeIconKey(url);
       if (url == null || key == null) continue;
       if (_typeIcons.containsKey(key) || !done.add(key)) continue;
       try {
@@ -221,7 +230,9 @@ class JiraController extends ChangeNotifier {
   Future<void> sync(ProjectsController projects) async {
     await _run(() => _syncAction(projects));
     // Con el mensaje ya mostrado y `busy` libre: trae los iconos de los tipos nuevos.
-    if (_error == null) await loadTypeIcons(projects.projects);
+    if (_error == null) {
+      await loadTypeIcons(projects.projects, groups: projects.groups);
+    }
   }
 
   Future<void> _syncAction(ProjectsController projects) async {
@@ -261,6 +272,9 @@ class JiraController extends ChangeNotifier {
       }
     }
 
+    // La jerarquía es un adorno de la lista: un fallo aquí no aborta lo ya importado.
+    final hierarchyFailed = !await _resolveGroups(projects);
+
     _message = [
       if (issues.isEmpty)
         'No tienes tareas pendientes asignadas.'
@@ -271,7 +285,59 @@ class JiraController extends ChangeNotifier {
       if (refreshed > 1) '$refreshed tickets refrescados.',
       if (refreshFailed)
         'No se pudo refrescar el estado de tickets anteriores.',
+      if (hierarchyFailed) 'No se pudo leer la jerarquía de los tickets.',
     ].join(' ');
+  }
+
+  /// Máximo de niveles de ancestros que se suben desde un ticket de la lista (tarea →
+  /// historia → épica).
+  static const _maxGroupLevels = 3;
+
+  /// Trae los ancestros (padre, abuelo…) de los tickets de la lista que no están en ella, y
+  /// los guarda como cabeceras de grupo. Devuelve `false` si Jira falló: entonces se
+  /// conservan los grupos anteriores. Una clave sin acceso simplemente no aparece (el hijo
+  /// queda en la raíz).
+  Future<bool> _resolveGroups(ProjectsController projects) async {
+    try {
+      final known = {
+        for (final p in projects.projects)
+          if (p.jiraKey != null) p.jiraKey!,
+      };
+      var pending = {
+        for (final p in projects.projects)
+          if (p.jiraParentKey != null && !known.contains(p.jiraParentKey))
+            p.jiraParentKey!,
+      };
+      final found = <String, JiraGroup>{};
+      for (
+        var level = 0;
+        level < _maxGroupLevels && pending.isNotEmpty;
+        level++
+      ) {
+        final batch = pending;
+        final groups = await _withToken(
+          (s) => _api.groupInfoFor(
+            accessToken: s.tokens.accessToken,
+            site: s.site,
+            keys: batch,
+          ),
+        );
+        for (final g in groups) {
+          found[g.key] = g;
+        }
+        pending = {
+          for (final g in groups)
+            if (g.parentKey != null &&
+                !known.contains(g.parentKey) &&
+                !found.containsKey(g.parentKey))
+              g.parentKey!,
+        };
+      }
+      await projects.replaceGroups(found.values.toList());
+      return true;
+    } on JiraApiException {
+      return false;
+    }
   }
 
   /// Límites del tiempo de un corte (reglas en `PrepareWorklog`).
@@ -418,7 +484,10 @@ class JiraController extends ChangeNotifier {
     DateTime to,
   ) async {
     if (_session == null) {
-      return (entries: const <WorklogEntry>[], error: 'Inicia sesión en Jira primero.');
+      return (
+        entries: const <WorklogEntry>[],
+        error: 'Inicia sesión en Jira primero.',
+      );
     }
     try {
       final entries = await _withToken((s) async {
@@ -464,7 +533,10 @@ class JiraController extends ChangeNotifier {
   ) async {
     final key = project.jiraKey;
     if (key == null) {
-      return (transitions: _noTransitions, error: 'Esta entrada no es de Jira.');
+      return (
+        transitions: _noTransitions,
+        error: 'Esta entrada no es de Jira.',
+      );
     }
     final denied = _writeDenial();
     if (denied != null) return (transitions: _noTransitions, error: denied);

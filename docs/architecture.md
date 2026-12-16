@@ -21,12 +21,12 @@ lib/
 │                                    compactWindowHeight (el cálculo del alto de la vista simple)
 ├── domain/                          reglas de negocio: Dart puro, no depende de nada
 │   ├── entities/                    Project, dayKey (mondayOf, weekDays), JiraLive, JiraIssue, JiraSession,
-│   │                                WorklogEntry, WeekSummary…
+│   │                                JiraGroup, TreeRow, WorklogEntry, WeekSummary…
 │   ├── errors/jira_exceptions.dart  JiraAuthException, JiraUnauthorized, JiraApiException
 │   ├── repositories/                contratos (interfaces): ProjectsRepository, WorkLogRepository
 │   └── usecases/                    StartProject, PauseProject, ClearProject, ApplyJiraCut,
 │                                    PrepareWorklog, FindStaleJiraKeys, EvaluateGoal,
-│                                    SplitMinutes, SummarizeWeek
+│                                    SplitMinutes, SummarizeWeek, FilterProjects, BuildProjectTree
 ├── data/                            cómo se guardan y se piden los datos
 │   ├── datasources/                 AppDatabase (SQLite), JiraApi, JiraOAuth, SecretStore, IconCache
 │   ├── models/                      conversión entidad ⇄ SQLite/JSON (ProjectModel, JiraSessionModel…)
@@ -88,6 +88,7 @@ La **regla** (solo uno corre a la vez) vive en el dominio y se prueba sin base d
 | Cambiar cómo se guarda algo | `data/` (datasource o repositorio); el dominio no se entera |
 | Una pantalla o diálogo | `presentation/screens/` (los diálogos en `dialogs/`) + su ruta en `config/router` si es una pantalla |
 | Estado que ve la interfaz | un `ChangeNotifier` en `presentation/viewModels/` |
+| Cambiar cómo se agrupa o se ordena la lista jerárquica (épica → historia → tarea → subtarea) | `domain/usecases/build_project_tree.dart` (pura, con `now` como parámetro; también calcula `isLast`/`guides` de los conectores y `branchKeys`); el estado plegado está en `ProjectsController` (`collapsed_tree`); cómo se dibuja, en `presentation/screens/{project_tree_list,tree_connectors,jira_group_tile}.dart` |
 | Un componente visual reutilizable | `widgets/<tipo>/` y exportarlo en `widgets/widgets.dart` |
 | Un color, tamaño o límite | `config/theme/` (nunca a mano en una pantalla) |
 | Un formato (fechas, duraciones…) | `core/utils/` |

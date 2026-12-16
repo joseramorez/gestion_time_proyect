@@ -44,6 +44,13 @@ abstract final class AppIcons {
       Icons.subdirectory_arrow_right_rounded;
   static const IconData issueTypeOther = Icons.label_outline_rounded;
 
+  // Jerarquía de la lista (plegar y desplegar las ramas)
+  /// Chevron que gira al desplegar (un solo icono).
+  static const IconData treeExpand = Icons.chevron_right_rounded;
+
+  /// Ticket padre de uno de la lista (en el detalle).
+  static const IconData parent = Icons.account_tree_outlined;
+
   // Vista simple
   /// Volver de la vista simple a la completa.
   static const IconData restoreView = Icons.open_in_full_rounded;

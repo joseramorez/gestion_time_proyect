@@ -177,6 +177,8 @@ class FilterProjects {
       };
 
   /// Posición de una categoría de Jira al ordenar por estado.
+  static int categoryRank(String? category) => _rank(category);
+
   static int _rank(String? category) => switch (category) {
     'new' => 0,
     'indeterminate' => 1,

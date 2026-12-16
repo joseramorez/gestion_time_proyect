@@ -21,13 +21,27 @@ const testRedirect = 'http://localhost:$testPort/callback';
 const site = JiraSite(id: 'cloud-1', name: 'Acme', url: 'https://acme.atlassian.net');
 
 Map<String, Object?> issue(String key, String summary,
-        {String? parent, Object? description}) =>
+        {String? parent, Object? description, bool? subtask}) =>
     {
       'key': key,
       'fields': {
         'summary': summary,
         'description': description,
-        'issuetype': {'subtask': parent != null},
+        'issuetype': {'subtask': subtask ?? parent != null},
+        if (parent != null) 'parent': {'key': parent},
+      },
+    };
+
+/// Un ancestro tal como lo devuelve `groupInfoFor` (`summary,status,issuetype,parent`).
+Map<String, Object?> groupIssue(String key, {String? parent, String type = 'Historia'}) => {
+      'key': key,
+      'fields': {
+        'summary': 'resumen de $key',
+        'status': {
+          'name': 'En curso',
+          'statusCategory': {'key': 'indeterminate'},
+        },
+        'issuetype': {'name': type, 'hierarchyLevel': parent == null ? 1 : 0},
         if (parent != null) 'parent': {'key': parent},
       },
     };
@@ -103,6 +117,98 @@ void main() {
       expect(issues[0].url, 'https://acme.atlassian.net/browse/A-1');
       expect(requests.first.path, '/ex/jira/cloud-1/rest/api/3/search/jql');
       expect(requests.first.queryParameters['jql'], contains('currentUser()'));
+    });
+
+    test('el padre se lee aunque no sea una subtarea (tarea bajo historia)', () async {
+      final api = JiraApi(client: MockClient((req) async => json({
+            'issues': [
+              issue('T-1', 'Tarea', parent: 'S-1', subtask: false),
+              issue('U-1', 'Sub', parent: 'T-1'),
+              issue('S-2', 'Sola'),
+            ],
+            'isLast': true,
+          })));
+      final issues = await api.assignedToMe(accessToken: 'tok', site: site);
+
+      expect(issues[0].parentKey, 'S-1');
+      expect(issues[0].isSubtask, isFalse);
+      expect(issues[0].toProject().jiraParentKey, 'S-1');
+      expect(issues[0].toProject().description, isNot(contains('Subtarea de')));
+      expect(issues[1].isSubtask, isTrue);
+      expect(issues[1].toProject().description, startsWith('Subtarea de T-1'));
+      expect(issues[2].parentKey, isNull);
+      expect(issues[2].toProject().jiraParentKey, isNull);
+    });
+
+    test('liveInfoFor informa el padre; sin padre es "se consultó y no tiene"', () async {
+      final api = JiraApi(client: MockClient((req) async => json({
+            'issues': [
+              {
+                'key': 'T-1',
+                'fields': {
+                  'status': {'name': 'Por hacer'},
+                  'parent': {'key': 'S-1'},
+                },
+              },
+              {
+                'key': 'T-2',
+                'fields': {'status': {'name': 'Por hacer'}},
+              },
+            ],
+          })));
+      final r = await api.liveInfoFor(
+          accessToken: 't', site: site, keys: ['T-1', 'T-2']);
+      expect(r['T-1']!.parent!.key, 'S-1');
+      expect(r['T-2']!.parent, isNotNull);
+      expect(r['T-2']!.parent!.key, isNull);
+    });
+
+    test('groupInfoFor lee resumen, tipo, estado y padre de los ancestros', () async {
+      late Uri sent;
+      final api = JiraApi(client: MockClient((req) async {
+        sent = req.url;
+        return json({
+          'issues': [groupIssue('S-1', parent: 'E-1'), groupIssue('E-1', type: 'Épica')],
+        });
+      }));
+      final groups =
+          await api.groupInfoFor(accessToken: 't', site: site, keys: ['S-1', 'E-1']);
+
+      expect(sent.queryParameters['jql'], 'key in (S-1,E-1)');
+      expect(sent.queryParameters['fields'], 'summary,status,issuetype,parent');
+      expect(groups.map((g) => g.key), ['S-1', 'E-1']);
+      expect(groups[0].summary, 'resumen de S-1');
+      expect(groups[0].parentKey, 'E-1');
+      expect(groups[0].issueType, 'Historia');
+      expect(groups[0].status, 'En curso');
+      expect(groups[0].statusCategory, 'indeterminate');
+      expect(groups[0].url, 'https://acme.atlassian.net/browse/S-1');
+      expect(groups[1].parentKey, isNull);
+      expect(groups[1].issueType, 'Épica');
+    });
+
+    test('groupInfoFor aísla una clave inexistente dividiendo el grupo', () async {
+      final api = JiraApi(client: MockClient((req) async {
+        final jql = req.url.queryParameters['jql']!;
+        if (jql.contains('BAD-1')) return json({'errorMessages': ['no existe']}, 400);
+        final keys = RegExp(r'key in \((.*)\)').firstMatch(jql)!.group(1)!.split(',');
+        return json({'issues': [for (final k in keys) groupIssue(k)]});
+      }));
+      final groups = await api.groupInfoFor(
+          accessToken: 't', site: site, keys: ['A-1', 'BAD-1', 'C-3', 'D-4']);
+      expect(groups.map((g) => g.key).toSet(), {'A-1', 'C-3', 'D-4'});
+    });
+
+    test('groupInfoFor ignora claves con forma rara (no se interpolan en el JQL)', () async {
+      var calls = 0;
+      final api = JiraApi(client: MockClient((req) async {
+        calls++;
+        return json({'issues': []});
+      }));
+      final groups = await api.groupInfoFor(
+          accessToken: 't', site: site, keys: ['x) OR (1=1', '']);
+      expect(groups, isEmpty);
+      expect(calls, 0);
     });
 
     test('401 lanza JiraUnauthorized', () async {
@@ -298,6 +404,83 @@ void main() {
       expect(projects.projects.length, 2);
       expect(projects.projects[0].accumulatedMs, measured);
       expect(jira.message, contains('0 nuevas, 2 actualizadas'));
+    });
+
+    test('la sincronización trae los ancestros que no están en la lista', () async {
+      final jqls = <String>[];
+      final jira = build(search: (req) async {
+        final jql = req.url.queryParameters['jql']!;
+        jqls.add(jql);
+        if (jql.startsWith('key in')) {
+          return json({
+            'issues': jql.contains('S-9')
+                ? [groupIssue('S-9', parent: 'E-1')]
+                : [groupIssue('E-1', type: 'Épica')],
+          });
+        }
+        return json({
+          'issues': [
+            issue('T-1', 'Tarea', parent: 'S-9', subtask: false),
+            issue('T-2', 'Otra', parent: 'S-9', subtask: false),
+          ],
+          'isLast': true,
+        });
+      });
+      await jira.saveCredentials('cid', 'sec');
+      await jira.signIn();
+      await jira.sync(projects);
+
+      expect(jira.error, isNull);
+      expect(projects.projects.map((p) => p.jiraParentKey), ['S-9', 'S-9']);
+      // Un nivel por consulta: primero la historia y luego su épica.
+      expect(jqls.where((q) => q.startsWith('key in')),
+          ['key in (S-9)', 'key in (E-1)']);
+      expect(projects.groups.map((g) => g.key).toSet(), {'S-9', 'E-1'});
+      expect(projects.groups.firstWhere((g) => g.key == 'S-9').parentKey, 'E-1');
+      // Persistidos: otro controlador sobre la misma base los ve.
+      final again = ProjectsController(ProjectsRepositoryImpl(db));
+      await again.load();
+      expect(again.groups.map((g) => g.key).toSet(), {'S-9', 'E-1'});
+      again.dispose();
+    });
+
+    test('un padre que ya está en la lista no se vuelve a pedir', () async {
+      final jqls = <String>[];
+      final jira = build(search: (req) async {
+        jqls.add(req.url.queryParameters['jql']!);
+        return json({
+          'issues': [
+            issue('S-1', 'Historia', subtask: false),
+            issue('T-1', 'Tarea', parent: 'S-1', subtask: false),
+          ],
+          'isLast': true,
+        });
+      });
+      await jira.saveCredentials('cid', 'sec');
+      await jira.signIn();
+      await jira.sync(projects);
+      expect(jqls.where((q) => q.startsWith('key in')), isEmpty);
+      expect(projects.groups, isEmpty);
+    });
+
+    test('si falla la jerarquía, lo importado se conserva y se avisa', () async {
+      final jira = build(search: (req) async {
+        if (req.url.queryParameters['jql']!.startsWith('key in')) {
+          return json({'errorMessages': ['boom']}, 500);
+        }
+        return json({
+          'issues': [issue('T-1', 'Tarea', parent: 'S-9', subtask: false)],
+          'isLast': true,
+        });
+      });
+      await jira.saveCredentials('cid', 'sec');
+      await jira.signIn();
+      await jira.sync(projects);
+
+      expect(jira.error, isNull);
+      expect(projects.projects.single.jiraKey, 'T-1');
+      expect(projects.projects.single.jiraParentKey, 'S-9');
+      expect(jira.message, contains('No se pudo leer la jerarquía'));
     });
 
     test('el secreto y la sesión se guardan en el almacén seguro, no en SQLite',

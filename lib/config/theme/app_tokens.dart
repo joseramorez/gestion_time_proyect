@@ -55,6 +55,9 @@ abstract final class AppFontSize {
   /// Cronómetro de la tarjeta.
   static const double timer = 20;
 
+  /// Cronómetro de una tarjeta compacta (subtareas y niveles profundos de la jerarquía).
+  static const double timerCompact = 16;
+
   /// Cronómetro de la vista simple (un poco mayor: es lo único que se muestra).
   static const double compactTimer = 24;
 }
@@ -62,6 +65,9 @@ abstract final class AppFontSize {
 /// Duraciones de animación.
 abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 220);
+
+  /// Plegar y desplegar una rama de la lista jerárquica.
+  static const Duration tree = Duration(milliseconds: 220);
 }
 
 /// Tamaños del botón de icono. `box` es el lado del botón y `icon` el del icono.

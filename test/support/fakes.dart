@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/painting.dart';
 import 'package:gestion_time_proyect/core/services/window_service.dart';
+import 'package:gestion_time_proyect/domain/entities/jira_group.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 import 'package:gestion_time_proyect/domain/repositories/projects_repository.dart';
@@ -67,6 +68,7 @@ class FakeProjectsRepository implements ProjectsRepository {
       jiraIssueTypeLevel: issue.jiraIssueType != null
           ? issue.jiraIssueTypeLevel
           : old.jiraIssueTypeLevel,
+      jiraParentKey: issue.jiraParentKey,
     );
     return false;
   }
@@ -99,8 +101,21 @@ class FakeProjectsRepository implements ProjectsRepository {
         jiraIssueTypeLevel: v.issueType != null
             ? v.issueTypeLevel
             : old.jiraIssueTypeLevel,
+        jiraParentKey: v.parent != null ? v.parent!.key : old.jiraParentKey,
       );
     });
+  }
+
+  final List<JiraGroup> groupRows = [];
+
+  @override
+  Future<List<JiraGroup>> groups() async => List.of(groupRows);
+
+  @override
+  Future<void> replaceGroups(List<JiraGroup> groups) async {
+    groupRows
+      ..clear()
+      ..addAll(groups);
   }
 
   @override

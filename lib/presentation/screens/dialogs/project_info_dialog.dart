@@ -162,6 +162,17 @@ class _InfoDialogState extends State<_InfoDialog> {
     );
   }
 
+  /// Nombre del ticket padre (clave y título) si está en la lista o entre los grupos.
+  String _parentName(String key) {
+    for (final p in widget.controller.projects) {
+      if (p.jiraKey == key) return p.name;
+    }
+    for (final g in widget.controller.groups) {
+      if (g.key == key) return g.name;
+    }
+    return key;
+  }
+
   /// Etiquetas con la clave, el estado y los tiempos del ticket.
   Widget _meta(Project p) {
     return Wrap(
@@ -174,6 +185,13 @@ class _InfoDialogState extends State<_InfoDialog> {
             tone: AppChipTone.brand,
             variant: AppChipVariant.soft,
             icon: AppIcons.jiraTicket,
+          ),
+        if (p.jiraParentKey != null)
+          AppChip(
+            label: 'Padre · ${p.jiraParentKey}',
+            variant: AppChipVariant.soft,
+            icon: AppIcons.parent,
+            tooltip: _parentName(p.jiraParentKey!),
           ),
         if (p.jiraIssueType != null)
           AppChip(

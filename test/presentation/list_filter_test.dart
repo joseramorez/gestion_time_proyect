@@ -137,7 +137,7 @@ void main() {
   });
 
   uiTest('ordenar por nombre desde el menú reordena la lista', (tester) async {
-    await tester.tap(find.byType(PopupMenuButton<ProjectSort>));
+    await tester.tap(find.byType(PopupMenuButton<Object>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nombre (A–Z)'));
     await tester.pumpAndSettle();

@@ -1,3 +1,4 @@
+import 'package:gestion_time_proyect/domain/entities/jira_group.dart';
 import 'package:gestion_time_proyect/domain/entities/jira_live.dart';
 import 'package:gestion_time_proyect/domain/entities/project.dart';
 
@@ -25,6 +26,12 @@ abstract interface class ProjectsRepository {
   /// entradas, por clave. Un valor `null` sí se escribe: significa que Jira ya no
   /// lo informa.
   Future<void> setJiraLive(Map<String, JiraLive> byKey);
+
+  /// Ancestros de los tickets de la lista que no están en ella (cabeceras de grupo).
+  Future<List<JiraGroup>> groups();
+
+  /// Sustituye todas las cabeceras de grupo por `groups`.
+  Future<void> replaceGroups(List<JiraGroup> groups);
 
   Future<String?> setting(String key);
 
