@@ -97,6 +97,38 @@ void main() {
     });
   });
 
+  test('migrar tolera una base v9 que ya tiene jira_parent_key', () async {
+    sqfliteFfiInit();
+    final dir = Directory.systemTemp.createTempSync('jira_v9b_');
+    final path = p.join(dir.path, 'old.db');
+    try {
+      final old = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 9,
+          onCreate: (db, _) async {
+            await db.execute('''
+              CREATE TABLE projects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                jira_key TEXT,
+                jira_parent_key TEXT
+              )''');
+            await db.execute(
+              'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+            );
+          },
+        ),
+      );
+      await old.close();
+      final db = await AppDatabase.open(path: path);
+      expect(await db.groups(), isEmpty);
+      await db.close();
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  });
+
   test('migrar una base v9 conserva los tickets y añade padre y grupos', () async {
     sqfliteFfiInit();
     final dir = Directory.systemTemp.createTempSync('jira_v9_');

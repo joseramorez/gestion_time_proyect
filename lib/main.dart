@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gestion_time_proyect/config/env/app_env.dart';
 import 'package:gestion_time_proyect/config/router/app_router.dart';
 import 'package:gestion_time_proyect/config/theme/theme.dart';
+import 'package:gestion_time_proyect/core/services/error_log.dart';
 import 'package:gestion_time_proyect/core/services/startup_service.dart';
 import 'package:gestion_time_proyect/core/services/window_service.dart';
 import 'package:gestion_time_proyect/data/datasources/app_database.dart';
@@ -15,6 +18,7 @@ import 'package:gestion_time_proyect/data/repository/projects_repository_impl.da
 import 'package:gestion_time_proyect/data/repository/work_log_repository_impl.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/daily_controller.dart';
 import 'package:gestion_time_proyect/presentation/screens/home_page.dart';
+import 'package:gestion_time_proyect/presentation/screens/startup_error_page.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/jira_auto_sync.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/jira_controller.dart';
 import 'package:gestion_time_proyect/presentation/viewModels/projects_controller.dart';
@@ -22,11 +26,78 @@ import 'package:gestion_time_proyect/presentation/viewModels/weekly_controller.d
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
-/// Punto de entrada. Aquí se arma el árbol de dependencias de las capas:
-/// datos (SQLite, Jira, almacén seguro) → repositorio → view models → pantalla.
+/// Punto de entrada. Si el arranque falla (base de datos, almacén seguro, ventana…) no se
+/// queda en silencio: el error va al registro y se muestra en una ventana con el detalle.
+/// En la app instalada con el MSI no hay consola, así que sin esto no se vería nada.
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final log = ErrorLog();
+  await runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      // Errores de Flutter y asíncronos posteriores al arranque: se anotan en el registro.
+      FlutterError.onError = (details) {
+        FlutterError.presentError(details);
+        unawaited(log.write(details.exception, details.stack, context: 'flutter'));
+      };
+      PlatformDispatcher.instance.onError = (error, stack) {
+        unawaited(log.write(error, stack, context: 'asíncrono'));
+        return false;
+      };
+      try {
+        await _start();
+      } catch (error, stack) {
+        await _showStartupError(log, error, stack);
+      }
+    },
+    (error, stack) => unawaited(log.write(error, stack, context: 'zona')),
+  );
+}
 
+/// Muestra el fallo de arranque en una ventana. Cada paso nativo es "lo que se pueda": la
+/// ventana puede no haberse inicializado todavía y no debe impedir ver el mensaje.
+Future<void> _showStartupError(
+  ErrorLog log,
+  Object error,
+  StackTrace stack,
+) async {
+  final logPath = await log.write(error, stack, context: 'arranque');
+  Future<void> bestEffort(Future<void> Function() step) async {
+    try {
+      await step().timeout(const Duration(seconds: 2));
+    } catch (_) {}
+  }
+
+  await bestEffort(windowManager.ensureInitialized);
+  await bestEffort(() => windowManager.setMinimumSize(WindowLimits.min));
+  await bestEffort(() => windowManager.setSize(const Size(520, 360)));
+  await bestEffort(windowManager.center);
+  await bestEffort(windowManager.show);
+  await bestEffort(windowManager.focus);
+
+  runApp(
+    StartupErrorApp(
+      error: error,
+      stack: stack,
+      logPath: logPath,
+      onOpenLogFolder: () async {
+        final dir = (await log.folder()).path;
+        final opener = Platform.isWindows
+            ? 'explorer'
+            : Platform.isMacOS
+            ? 'open'
+            : 'xdg-open';
+        try {
+          await Process.start(opener, [dir]);
+        } catch (_) {}
+      },
+      onClose: () => exit(1),
+    ),
+  );
+}
+
+/// Arma el árbol de dependencias de las capas:
+/// datos (SQLite, Jira, almacén seguro) → repositorio → view models → pantalla.
+Future<void> _start() async {
   final db = await AppDatabase.open();
   final workLog = WorkLogRepositoryImpl(db);
 

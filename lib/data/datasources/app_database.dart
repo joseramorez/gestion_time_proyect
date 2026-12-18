@@ -65,32 +65,20 @@ class AppDatabase {
         },
         onUpgrade: (db, oldVersion, _) async {
           if (oldVersion < 2) {
-            await db.execute('ALTER TABLE projects ADD COLUMN jira_key TEXT');
+            await _addColumn(db, 'jira_key', 'TEXT');
             await _createJiraIndex(db);
           }
           if (oldVersion < 3) {
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_logged_ms INTEGER NOT NULL DEFAULT 0',
-            );
+            await _addColumn(db, 'jira_logged_ms', 'INTEGER NOT NULL DEFAULT 0');
           }
           if (oldVersion < 4) {
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_status TEXT',
-            );
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_status_category TEXT',
-            );
+            await _addColumn(db, 'jira_status', 'TEXT');
+            await _addColumn(db, 'jira_status_category', 'TEXT');
           }
           if (oldVersion < 5) {
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_estimate_s INTEGER',
-            );
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_remaining_s INTEGER',
-            );
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_spent_s INTEGER',
-            );
+            await _addColumn(db, 'jira_estimate_s', 'INTEGER');
+            await _addColumn(db, 'jira_remaining_s', 'INTEGER');
+            await _addColumn(db, 'jira_spent_s', 'INTEGER');
           }
           if (oldVersion < 6) {
             await _createDaySent(db);
@@ -103,31 +91,31 @@ class AppDatabase {
           }
           if (oldVersion < 8) {
             // Desde cuándo viene el tiempo de cada ticket; lo anterior no se puede saber.
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN time_since_ms INTEGER',
-            );
+            await _addColumn(db, 'time_since_ms', 'INTEGER');
           }
           if (oldVersion < 9) {
             // Tipo del ticket de Jira (nombre, URL de su icono y nivel de jerarquía).
-            await db.execute('ALTER TABLE projects ADD COLUMN jira_type TEXT');
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_type_icon TEXT',
-            );
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_type_level INTEGER',
-            );
+            await _addColumn(db, 'jira_type', 'TEXT');
+            await _addColumn(db, 'jira_type_icon', 'TEXT');
+            await _addColumn(db, 'jira_type_level', 'INTEGER');
           }
           if (oldVersion < 10) {
             // Jerarquía: padre de cada ticket y los ancestros que no están en la lista.
-            await db.execute(
-              'ALTER TABLE projects ADD COLUMN jira_parent_key TEXT',
-            );
+            await _addColumn(db, 'jira_parent_key', 'TEXT');
             await _createJiraGroups(db);
           }
         },
       ),
     );
     return AppDatabase._(db);
+  }
+
+  /// `ALTER TABLE … ADD COLUMN` que tolera que la columna ya exista (p. ej. una base
+  /// creada por una compilación anterior que no subió `user_version`).
+  static Future<void> _addColumn(Database db, String column, String type) async {
+    final cols = await db.rawQuery('PRAGMA table_info(projects)');
+    if (cols.any((c) => c['name'] == column)) return;
+    await db.execute('ALTER TABLE projects ADD COLUMN $column $type');
   }
 
   /// Lo subido a Jira cada día por ticket (para "subido hoy"). Cae con el ticket.
